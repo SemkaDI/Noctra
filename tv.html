@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Semka | SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="ru"><meta charset="utf-8"><meta name="referrer" content="origin">
+<title>NOCTRA TV · YouTube</title>
+<style>body{margin:0;background:#03090f;color:white;font:18px system-ui;display:grid;place-items:center;height:100dvh}iframe{width:100%;height:100%;position:absolute;inset:0;border:0}p{text-align:center;color:#97ffe2;max-width:80%}</style>
+<p id="info">NOCTRA TV · Подключение к YouTube…</p>
+<script>
+window.opener=null
+const channel=new BroadcastChannel('noctra-tv-'+location.hash.slice(1))
+navigator.mediaDevices?.setCaptureHandleConfig?.({handle:location.hash.slice(1),permittedOrigins:[location.origin]})
+history.replaceState(null,'',location.pathname)
+const send=(event,message)=>channel.postMessage({event,message,src})
+let src='',player,ready=false,playing=false,ended=false,api=false
+function fail(message){
+ document.getElementById('info').textContent=message
+ send('error',message)
+}
+function load(){
+ if(!api||!src)return
+ if(ready){playing?player.loadVideoById(src):player.cueVideoById(src);return}
+ if(player)return
+ const slot=document.createElement('div')
+ document.body.append(slot)
+ player=new YT.Player(slot,{width:'100%',height:'100%',videoId:src,playerVars:{origin:location.origin,playsinline:1,rel:0},events:{
+  onReady(){ready=true;load()},
+  onAutoplayBlocked(){send('error','Нажми ▶ во вкладке NOCTRA TV.')},
+  onError(e){fail('Ролик недоступен во встроенном плеере ('+e.data+'). Выбери другой или покажи вкладку сайта вручную.')},
+  onStateChange(e){
+   if(e.data===0&&playing&&!ended&&player.getVideoData().video_id===src){ended=true;send('ended')}
+  }
+ }})
+}
+window.onYouTubeIframeAPIReady=()=>{api=true;load()}
+channel.onmessage=({data})=>{
+ if(data.action==='close'){player?.destroy();window.close();return}
+ if(data.action==='play'){playing=true;if(ready)player.playVideo();return}
+ if(data.action==='load'){
+  src=data.src;ended=false;playing=data.playing
+  document.getElementById('info').textContent='Вернись в зал NOCTRA и нажми «В эфир». Выбери вкладку NOCTRA TV со звуком.'
+  load()
+ }
+}
+window.addEventListener('pagehide',()=>send('closed'))
+send('ready')
+setTimeout(()=>{if(!ready)fail('YouTube не отвечает. Проверь доступ к YouTube на ПК ведущего.')},50000)
+</script>
+<script src="https://www.youtube.com/iframe_api" onerror="fail('Не удалось подключиться к YouTube.')"></script></html>

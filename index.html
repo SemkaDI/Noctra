@@ -1,0 +1,1258 @@
+<!doctype html>
+<!-- Copyright (C) 2026 Semka | SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOCTRA • Different places. Same movie.</title><link rel="icon" href="/favicon.ico">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d0e13;color:#f8f6ff;font:15px system-ui,sans-serif;--accent:#d1ff71;--line:#303039;--dim:#a6a6b5}
+header,.row,form,nav{display:flex;align-items:center;gap:12px}header{height:68px;border-bottom:1px solid var(--line);padding:0 4vw}b.logo{font-size:27px;font-weight:950;letter-spacing:-1px}i{display:inline-block;width:28px;height:24px;transform:skew(-16deg);background:repeating-linear-gradient(90deg,var(--accent) 0 7px,transparent 7px 10px);margin-right:8px;vertical-align:-2px}
+.grow{flex:1;min-width:0}button,input,select{font:inherit;border:1px solid #373742;border-radius:12px;background:#23232d;color:inherit;padding:12px 16px;min-width:0}button{cursor:pointer;font-weight:600}button:hover{filter:brightness(1.16)}button.primary{background:var(--accent);border-color:transparent;color:#151914}small,#status,#info{font-size:13px;color:var(--dim)}#status{color:var(--accent)}main{width:92%;max-width:1700px;margin:22px auto;display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:22px}
+#stage,aside,dialog{border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#17171f}#stage{aspect-ratio:16/9;position:relative;background:black}video,#empty{width:100%;height:100%;position:absolute;inset:0}#empty{display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 50% 20%,#75485266,transparent 54%),linear-gradient(180deg,#1c1628,#342038 70%,#100e17)}
+#empty:before,#empty:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#260e23,#711f38 3%,#400f27 6%);clip-path:polygon(0 0,23% 0,16% 40%,8% 68%,12% 100%,0 100%)}#empty:after{transform:scaleX(-1)}
+#seats{position:absolute;inset:77% 0 0;background:radial-gradient(ellipse 4% 65% at 50% 100%,#110f19 91%,transparent 99%);display:flex;justify-content:center;align-items:end;gap:4px;z-index:2}#seats span{background:linear-gradient(#391729,#100e15);border-top:2px solid #813149;width:10%;height:60%;border-radius:40% 40% 0 0;box-shadow:30px -26px 0 #451d32,30px -28px 0 #84334d}
+h1{font-size:clamp(20px,3vw,48px);letter-spacing:-.05em;margin:10px 0}#empty small{letter-spacing:3px;color:#ffb6b0;font-size:11px}#empty p{color:#d8c5d5;margin:6px auto;max-width:72%}nav{flex-wrap:wrap;margin-top:10px}aside{display:flex;flex-direction:column;height:100%;min-height:400px;max-height:76vh}aside>div,form{padding:18px}#people{color:#bfc0cc;font-size:14px;overflow:auto;max-height:110px;border-bottom:1px solid var(--line);padding-top:0}#msgs{flex:1;overflow:auto;overflow-wrap:anywhere}#msgs div{margin-bottom:14px}#msgs b{font-size:13px;color:#cca4ff;display:block;margin-bottom:3px}input{width:100%;background:#101116}form{gap:6px}#bar{padding:10px 0;flex-wrap:wrap}#title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#seek{accent-color:var(--accent);padding:0}#vol{max-width:85px;accent-color:#eee;padding:0}#notice{color:#ffcca9;margin:12px 0;overflow-wrap:anywhere}dialog{color:white;width:min(420px,95vw);padding:25px}dialog::backdrop{background:#08080cc9;backdrop-filter:blur(8px)}dialog form{padding:0;flex-direction:column;align-items:stretch}#unlock{position:absolute;top:44%;left:50%;transform:translateX(-50%);z-index:4}[hidden]{display:none!important}#stage:fullscreen{border:0;border-radius:0}#stage:fullscreen video{object-fit:contain}
+@media(max-width:950px){main{grid-template-columns:1fr;margin:18px auto}aside{height:420px}button,select{padding:10px;font-size:13px}header{height:65px}#empty p{font-size:12px}#seats{top:86%}#status{font-size:11px}nav{gap:6px}}
+
+header{height:52px;padding:0 1.2vw}button,select{font-size:13px;padding:8px 11px;border-radius:9px}
+main{width:98%;max-width:none;gap:12px;margin:10px auto;grid-template-columns:minmax(0,1fr) clamp(176px,13vw,214px)}
+body.closed main{grid-template-columns:minmax(0,1fr)}body.closed aside{display:none}
+#stage{width:100%;max-height:calc(100dvh - 146px);border-radius:13px}#stage:fullscreen{max-height:none}
+#bar{padding:5px 0}#seek{margin:0}#info{font-size:12px}nav{gap:6px;margin-top:6px}
+aside{font-size:12px;border-radius:13px;min-height:0;max-height:min(65vh,490px)}
+aside>div,aside form{padding:10px}aside small,#people,#msgs b{font-size:11px}aside .row{gap:3px}
+#people{overflow-wrap:anywhere}#msgs div{margin-bottom:9px}#chat input,#chat button{padding:8px}#chat{gap:4px}
+@media(max-width:850px){main{grid-template-columns:1fr}aside{height:180px}#stage{max-height:none}#bar{gap:5px}header{gap:5px}b.logo{font-size:18px}#vol{width:48px}#clock{font-size:11px}}
+#net label{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin:7px 0;cursor:pointer}
+#net label:has(:checked){background:#242d20;border-color:var(--accent)}
+#net input{width:16px;flex-shrink:0;accent-color:var(--accent)}
+#net small{display:block;margin-top:3px}
+#net button{background:transparent;padding:5px;color:var(--dim);border:none}
+#net a{color:var(--accent);font-size:13px}
+#netError{color:#ffbfa2}
+#welcome{max-height:94dvh;overflow:auto}#welcome h2{margin:4px 0;font-size:19px}
+</style>
+<style>
+body{--accent:#f6d29c;--line:#ffffff1a;--dim:#a4b9b6;background:radial-gradient(ellipse at 40% -50%,#18423f,transparent 65%),#0a1416;color:#edf4ee;font-family:"Segoe UI",system-ui,sans-serif}
+header{background:#0b1719a8;border-color:#ffffff12}b.logo{font-weight:750;letter-spacing:3px;font-size:21px}i{background:var(--accent);height:25px;width:23px;transform:none;clip-path:polygon(50% 0,81% 37%,67% 37%,92% 63%,75% 63%,100% 91%,56% 91%,56% 100%,44% 100%,44% 91%,0 91%,25% 63%,8% 63%,33% 37%,19% 37%);vertical-align:-4px}
+button,input,select{background:#17282a;border-color:#ffffff1a;color:#ecf4f3}button:hover,select:hover{border-color:#f6d29c88}button.primary{color:#2c2319}
+aside footer{text-align:center;color:#95aba7;font-size:11px;letter-spacing:.25px;padding:0 4px 11px}aside,dialog,#source{background:#101f21;border:1px solid #ffffff19}
+#source{border-radius:14px;padding:12px;margin:12px 0}#sourceTitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#source small{display:block;margin-top:8px}#source .row{gap:7px;margin-bottom:6px}
+#msgs b,#net a,#status{color:#f6d29c}#people{color:#b4c9c4}#net label:has(:checked){background:#26322d}
+dialog{box-shadow:0 24px 80px #0007;border-radius:22px}dialog::backdrop{background:#03101175;backdrop-filter:blur(4px)}
+#welcome{background:radial-gradient(ellipse at 100% 0,#29423b,transparent 48%),#101e20}
+#welcome h2{margin-top:12px;font-weight:550;font-size:22px}#welcome input#nick{padding:10px 12px}
+#welcome .primary{padding:13px;font-size:15px}#net label{padding:14px}#net strong{font-size:13px;font-weight:500;color:#bdcfca}
+#empty{background:linear-gradient(180deg,#0d252f,#245057 64%,#74938a);isolation:isolate}#empty:before,#empty:after,#seats{display:none}
+#land{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+#empty>div:first-child{transform:translateY(-28%);text-shadow:0 1px 18px #0f2929}
+#empty small{color:#ffdcac;font-size:clamp(9px,.8vw,15px);letter-spacing:4px}
+#empty h1{font-size:clamp(23px,3.8vw,78px);font-weight:500;letter-spacing:-.04em;margin:8px 0 4px}
+#empty p{color:#d2e4df;max-width:95%;font-weight:400;font-size:clamp(11px,1.1vw,19px)}
+#stage{border-color:#ffffff15}
+#netError{color:#ffcca8}
+@media(max-width:600px){#empty>div:first-child{transform:translateY(-10%)}#empty small{letter-spacing:2px}header b.logo{font-size:16px}#invite{font-size:11px}}
+</style>
+
+<style>html{scrollbar-width:thin}
+body{position:relative;isolation:isolate;min-height:100dvh}
+body::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%22156%22%20viewBox%3D%220%200%20180%20156%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22grain%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.78%22%20numOctaves%3D%223%22%20stitchTiles%3D%22stitch%22%2F%3E%3C%2Ffilter%3E%3Cpath%20id%3D%22arm%22%20d%3D%22M0%200V-12M-3%20-9L0%20-6L3%20-9%22%2F%3E%3Cg%20id%3D%22snow%22%20stroke%3D%22%23abd8cc%22%20stroke-width%3D%221%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%3E%3Cuse%20href%3D%22%23arm%22%20transform%3D%22rotate(0)%22%2F%3E%3Cuse%20href%3D%22%23arm%22%20transform%3D%22rotate(60)%22%2F%3E%3Cuse%20href%3D%22%23arm%22%20transform%3D%22rotate(120)%22%2F%3E%3Cuse%20href%3D%22%23arm%22%20transform%3D%22rotate(180)%22%2F%3E%3Cuse%20href%3D%22%23arm%22%20transform%3D%22rotate(240)%22%2F%3E%3Cuse%20href%3D%22%23arm%22%20transform%3D%22rotate(300)%22%2F%3E%3C%2Fg%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url(%23grain)%22%20opacity%3D%22.105%22%2F%3E%3Cg%20opacity%3D%22.095%22%3E%3Cuse%20href%3D%22%23snow%22%20x%3D%2230%22%20y%3D%2230%22%2F%3E%3Cuse%20href%3D%22%23snow%22%20transform%3D%22translate(120%20108)%20scale(.8)%22%2F%3E%3Cpath%20fill%3D%22%23f6d29c%22%20d%3D%22M120%2024l1%205%204%201-4%201-1%205-1-5-4-1%204-1zM30%20102l1%205%204%201-4%201-1%205-1-5-4-1%204-1z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+header,main{position:relative;z-index:1}
+header{background:#0b171968}
+#lights{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:hidden;clip-path:polygon(0 0,100% 0,100% 100%,calc(100% - 19px) 100%,calc(100% - 19px) 50px,19px 50px,19px 100%,0 100%)}
+html:has(:fullscreen) #lights{display:none}
+@media(min-width:851px){main{width:calc(100% - 44px)}header{padding-inline:22px}}
+@media(max-width:850px){#lights{clip-path:inset(0 0 calc(100% - 50px))}}
+#msgs b small{font-weight:400;font-size:10px}
+#rate{max-width:215px}</style>
+<style>
+.fsOnly{display:none}
+main:focus{outline:none}main:fullscreen,body.closed main:fullscreen{display:block;width:100vw!important;height:100dvh!important;max-width:none;max-height:none;overflow:hidden;margin:0;padding:0;background:#000;isolation:isolate}
+main:fullscreen section,main:fullscreen #stage{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto;margin:0;border:0;border-radius:0}
+main:fullscreen #stage video{object-fit:contain}
+main:fullscreen #tools,main:fullscreen #source,main:fullscreen #notice,main:fullscreen #info{display:none}
+main:fullscreen .fsOnly{display:inline-flex;align-items:center;justify-content:center}
+main:fullscreen #controls{position:absolute;z-index:6;bottom:0;left:0;right:0;display:flex;flex-direction:column-reverse;gap:7px;padding:48px clamp(14px,3vw,60px) max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.84));transition:opacity .2s}
+main:fullscreen #bar{gap:14px;padding:0}
+main:fullscreen #bar button,main:fullscreen #chatHead button{border:1px solid #ffffff20;background:#101b1ca6;min-height:38px;min-width:40px}
+main:fullscreen #vol{max-width:125px}
+main:fullscreen #clock{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+main:fullscreen #seek{cursor:pointer;min-height:22px}
+main:fullscreen.idle #controls{opacity:0;pointer-events:none}
+main:fullscreen.idle #stage{cursor:none}
+main:fullscreen #side,body.closed main:fullscreen #side{display:flex;position:absolute;z-index:7;left:var(--left,65%);top:var(--top,16px);width:min(310px,calc(100% - 24px));height:min(440px,calc(100% - 136px));min-height:0;max-height:none;background:rgba(9,24,27,var(--chat-bg,.64));backdrop-filter:blur(var(--chat-blur,10px));box-shadow:0 6px 40px #0003;border-color:#ffffff30;font-size:14px}
+main:fullscreen.noChat #side,body.closed main:fullscreen.noChat #side{display:none}
+main:fullscreen #chatHead{cursor:grab;touch-action:none;user-select:none;gap:10px;padding:8px 12px}
+main:fullscreen #chatHead:active{cursor:grabbing}
+main:fullscreen #chatHead button{min-height:26px;min-width:26px;padding:2px;cursor:pointer}
+main:fullscreen #msgs{min-height:0;padding:8px 14px}
+main:fullscreen #msgs b{font-size:13px}
+main:fullscreen #people{max-height:50px}
+main:fullscreen #side footer{display:none}
+main:fullscreen #glass{gap:9px;padding:0 12px 9px;color:#f0f5f4;font-size:12px;text-shadow:0 1px 3px #000;white-space:nowrap}
+#glass input{min-width:40px;flex:1;padding:0;accent-color:var(--accent);cursor:pointer}
+#glass output{min-width:35px;text-align:right;font-variant-numeric:tabular-nums}
+main:fullscreen #side{text-shadow:0 1px 4px #000}
+main:fullscreen #msg{background:#0005}
+main:fullscreen #full{font-size:19px}
+#mute{min-width:36px;padding:6px;line-height:1}
+@media(max-width:750px){main:fullscreen #title,main:fullscreen .skip{display:none}main:fullscreen #bar{gap:5px}main:fullscreen #vol{width:12vw}main:fullscreen #bar button{padding:5px;min-width:30px}main:fullscreen #clock{font-size:11px;flex:1}}
+@media(max-height:400px){main:fullscreen #people{display:none}main:fullscreen #side{height:calc(100% - 110px)}main:fullscreen #controls{padding-bottom:6px;padding-top:12px}}
+</style>
+
+<style>.logo svg{vertical-align:-8px;margin-right:8px}#empty small{font-weight:650;font-size:clamp(11px,1.35vw,25px);letter-spacing:.42em;padding-left:.42em}#empty h1{font-size:clamp(19px,3.55vw,78px);margin:14px 0 10px;line-height:1.12}#empty p{max-width:100%}#empty>div:first-child{max-width:94%}#welcome .tagline{margin:-5px 0 0;color:#e3c8a4;font-size:14px;letter-spacing:.02em}@media(max-width:600px){header b.logo{font-size:13px;letter-spacing:1px;flex-shrink:0;min-width:max-content}header .logo svg{width:18px;height:18px;vertical-align:-4px;margin-right:3px}header{flex-wrap:wrap;height:auto;min-height:54px;padding:8px}#empty h1{margin:5px 0}#empty p{max-width:78%}}</style><header><b class="logo grow"><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f6d29c" d="M17 2a14 14 0 1 0 13 18A12 12 0 0 1 17 2Z"/><path fill="#ffeacb" d="M24 3l1.5 5.5L31 10l-5.5 1.5L24 17l-1.5-5.5L17 10l5.5-1.5Z"/></svg>NOCTRA</b><span id="status">Подключение…</span><button id="invite" hidden>Скопировать ссылку</button><button id="radioMode" hidden>♫ Радио</button><button id="queueButton">Очередь · 0</button><button id="appearance">Настройки</button><button id="toggle">Скрыть чат</button></header>
+<style>
+#caption{position:absolute;bottom:7%;left:5%;width:90%;z-index:3;pointer-events:none;white-space:pre-line;text-align:center;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000,-1px -1px 2px #000;font-weight:600;font-size:clamp(16px,2.1vw,52px);line-height:1.28}
+main:fullscreen:not(.idle) #caption{bottom:max(15%,106px)}
+#languagePanel{max-height:88dvh;overflow:auto;width:min(410px,94vw);padding:22px}
+#languagePanel label{display:grid;gap:6px;margin:12px 0;font-size:13px;color:#c3d6d3}
+#languagePanel select,#languagePanel button{width:100%;text-align:left}
+#languagePanel #langDone{text-align:center}
+#subNote{display:block;color:#f6d29c;margin:12px 0}
+#languages{white-space:nowrap}main:fullscreen #languagePanel{z-index:20}
+@media(max-width:680px){#languages span{display:none}#bar #vol{max-width:45px}}
+
+body,header{background:var(--night,#02111b)}
+header{flex-wrap:wrap;height:auto;min-height:54px;padding-block:6px}
+#sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+#empty{place-items:center start;text-align:left;background:var(--night)}
+#empty>div:first-child{transform:none;margin-left:7%;max-width:43%}
+#empty h1{font-weight:300;font-size:clamp(20px,4.6vw,86px);letter-spacing:-.05em}
+#empty p{margin:12px 0;max-width:100%}
+#empty small,#msgs b,#net a,#status,#welcome .tagline{color:var(--accent)}
+.logo path{fill:var(--accent)}
+button,input,select,#source,#net label:has(:checked){background:color-mix(in srgb,var(--night) 89%,white);border-color:var(--line)}
+button.primary{background:var(--accent);color:#061118}
+aside,dialog,#welcome{background:color-mix(in srgb,var(--night) 92%,white);border-color:var(--line)}
+#preferences form{display:grid;gap:18px}
+#preferences select,#alpha{display:block;width:100%;margin-top:8px}
+#preferences select{padding:10px}
+input{accent-color:var(--accent)}
+#fadeRow{gap:7px;align-self:start;padding:0 12px 8px;font-size:12px}
+#fadeRow input,#fadeText{margin:0;vertical-align:middle;width:15px;height:15px}
+main:fullscreen :is(#people,#msgs){opacity:var(--text-alpha,1)}
+main:fullscreen #side{overflow-y:auto}
+@media(min-width:1000px){
+main:not(:fullscreen):has(#empty:not([hidden])){display:block;width:100%;margin:0}
+main:not(:fullscreen):has(#empty:not([hidden])) #stage{border:0;border-radius:0;height:clamp(480px,calc(100dvh - 180px),62vw)}
+main:not(:fullscreen):has(#empty:not([hidden])) #side{position:absolute;top:24px;right:2%;width:clamp(220px,17vw,310px);height:min(430px,calc(100% - 170px));background:#0b0e19b8;backdrop-filter:blur(15px)}
+main:not(:fullscreen):has(#empty:not([hidden])) section>:not(#stage){margin-inline:2%}
+}
+@media(max-width:600px){#empty>div:first-child{max-width:50%}#empty p{font-size:10px}header{gap:5px}}
+
+#listPanel{width:min(94vw,540px);max-height:88dvh;overflow:auto;padding:20px}
+#queueAdd{display:grid;gap:8px;margin-top:12px}
+#queueList{overflow-wrap:anywhere;margin:16px 0;font-size:14px}
+#queueList .row{padding:9px 0;gap:4px;border-bottom:1px solid var(--line)}
+#queueList button{padding:6px;min-width:28px}
+#queueList button:disabled{opacity:.35}
+#queueError{color:#ffb6ac}
+#tvTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}#tvNote{flex:1;min-width:190px}main:fullscreen #tvTools{display:none}
+#queueLink{color:var(--accent)}
+body.radio main:not(:fullscreen) #stage{max-height:max(250px,calc(100dvh - 260px))}body.radio #tools{display:inline-flex}body.radio #radioTools{display:inline-flex;margin-right:8px}body.radio #radioTools[hidden],body.radio main:fullscreen #radioTools,body.radio main:fullscreen #tools,body.radio #tools[hidden]{display:none}body.radio #quality{display:none}body.radio:has(#tvTools:not([hidden])) #quality{display:block}#radioCard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:3%;gap:clamp(5px,1vw,18px);background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--accent) 23%,var(--night)),var(--night) 73%)}
+#vinyl{height:48%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#06090d 0 3%,var(--accent) 3.5% 31%,#06090d 31.5% 33%,transparent 34%),repeating-radial-gradient(circle,#ffffff10 0 1px,transparent 1px 4px),conic-gradient(#020308,#313743,#07080a,#06070a,#303540,#030507);box-shadow:0 12px 50px #0009,inset 0 0 0 2px #ffffff18;position:relative}
+#vinyl:after{content:'NOCTRA';position:absolute;inset:39% 0 auto;color:#080914;font:bold clamp(6px,.75vw,14px) system-ui;letter-spacing:.13em}
+@media(prefers-reduced-motion:no-preference){#radioCard.playing #vinyl{animation:disc 14s linear infinite}@keyframes disc{to{transform:rotate(360deg)}}}
+#radioCard small{color:var(--accent);letter-spacing:.32em;font-weight:600}
+#trackName{font-size:clamp(18px,2.4vw,48px);max-width:95%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;letter-spacing:-.03em}
+#radioLine{font-size:clamp(11px,1vw,16px);color:var(--dim)}
+#radioTools,#radioFiles{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0}
+#queueList .current{color:var(--accent);font-weight:600}
+body.radio #tools>:is(#pick,#pathBtn,#compat,#rate,#share,#link),main:fullscreen #radioTools{display:none}
+#radioCard[hidden],#radioFiles[hidden],#radioTools[hidden]{display:none}
+#stage #unlock{z-index:5}
+#importPreview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;font:13px system-ui}
+#importDialog{width:min(94vw,560px)}
+@media(max-width:600px){#vinyl{height:38%}#radioCard{gap:4px}}
+
+
+#netTip,#loading,#retryStream{position:absolute;z-index:8;border-radius:12px;padding:8px 13px;background:#071219e8;color:#f5f8fc;box-shadow:0 2px 16px #0005;font-size:13px}
+#netTip{top:12px;left:12px;max-width:90%;color:#ffd697;pointer-events:none}
+#loading,#retryStream{top:50%;left:50%;transform:translate(-50%,-50%)}
+#loading{pointer-events:none}#loading:before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border:2px solid #ffffff38;border-top-color:var(--accent);border-radius:50%;animation:disc 1s linear infinite}
+#resumeDialog{width:min(410px,94vw);padding:24px}#resumeTitle{overflow-wrap:anywhere;color:var(--accent)}
+</style><main tabindex="-1"><dialog id="resumeDialog"><strong>Хотите продолжить с того же места?</strong><p id="resumeTitle"></p><div class="row"><button id="resumeYes" class="primary">Продолжить</button><button id="resumeNo">С начала</button></div></dialog><dialog id="importDialog"><strong>Заменить плейлист и остановить воспроизведение?</strong><p>Проверь файлы и ссылки. При запуске их услышат все в зале.</p><pre id="importPreview"></pre><button id="confirmList" class="primary">Загрузить</button> <button id="cancelList">Отмена</button></dialog><dialog id="listPanel">
+<div class="row"><strong id="listHeading" class="grow">Очередь просмотра</strong><button id="queueClose" aria-label="Закрыть">×</button></div>
+<form id="queueAdd"><input id="qurl" type="url" required placeholder="Ссылка на YouTube или видеофайл" aria-label="Ссылка">
+<input id="qlabel" maxlength="90" placeholder="Название (необязательно)">
+<div class="row"><button class="primary">＋ В очередь</button><button type="button" id="queueFile">＋ Файл с ПК</button></div></form>
+<div id="radioFiles" hidden><button id="saveList" title="В JSON сохраняются пути к файлам и ссылки">Сохранить JSON</button><button id="loadList">Загрузить JSON</button><input id="listFile" type="file" accept=".json" hidden></div><div id="queueError" role="alert"></div><div id="queueList"></div>
+<button class="primary" id="nextItem" hidden>Следующее видео</button></dialog>
+<dialog id="languagePanel"><strong>Звук и субтитры</strong><small style="display:block;margin-top:5px">Настройки только для тебя</small>
+<label>Озвучка<select id="voice"></select></label>
+<label>Субтитры<select id="sub"></select></label>
+<button id="addSub">＋ Открыть свои SRT или VTT</button><input id="localSub" type="file" accept=".srt,.vtt" hidden>
+<label>Задержка субтитров в секундах<input id="subShift" type="number" step="0.1" value="0"></label>
+<small id="subNote"></small><button class="primary" id="langDone">Готово</button></dialog><section><div id="stage"><div hidden id="netTip" role="status"></div><div hidden id="loading" role="status">Подгрузка…</div><button hidden id="retryStream">Повторить подключение</button><video playsinline id="v"></video><div id="caption"></div><div id="empty"><div><small>NOCTRA</small><h1>Different places.<br>Same movie.</h1><p id="hint">Ждём, пока ведущий выберет фильм</p></div><canvas id="sky" aria-hidden="true" width="1800" height="1000"></canvas></div><div id="radioCard" hidden><small>NOCTRA　/　RADIO</small><div id="vinyl"></div><strong id="trackName"></strong><span id="radioLine"></span></div><button hidden id="unlock" class="primary">Смотреть со звуком</button></div>
+<div id="controls"><div class="row" id="bar"><button class="fsOnly skip" title="Назад на 10 секунд" id="back">−10</button><button id="play" hidden>▶</button><button class="fsOnly skip" title="Вперёд на 10 секунд" id="ahead">+10</button><b id="title" class="grow">Кинозал</b><span id="clock"></span><button id="languages" title="Озвучка и субтитры" hidden><span>Звук · </span>CC</button><button id="mute" title="Включить или выключить звук (M)">🔊</button><input id="vol" type="range" min="0" max="1" step=".01" value="1" title="Громкость"><button class="fsOnly" id="float">Чат</button><button id="full" title="На весь экран (F)">⛶</button></div>
+<input type="range" hidden id="seek" min="0" step=".1" value="0">
+</div><div id="info"></div>
+<div id="radioTools" hidden><button class="primary" id="radioAdd">＋ Аудиофайлы</button><button id="radioPlaylist">Плейлист / YouTube</button><button id="radioPrev">← Назад</button><button id="radioStart">▶ Запустить</button></div><nav hidden id="tools"><button class="primary" id="pick">＋ Открыть фильм</button><button id="pathBtn">Вставить путь</button><select id="rate" hidden title="Качество файла для друзей"><option value="0">Друзьям · оригинал</option><option value="6">Друзьям · 1080p / 6 Мбит</option><option value="3">Друзьям · 720p / 3 Мбит</option><option value="1.5">Друзьям · 480p / 1,5 Мбит</option></select><button id="compat" hidden>Режим совместимости</button><button id="share">Показать вкладку</button><select id="quality"><option value="8">1080p · 8 Мбит/с</option><option value="4">720p · 4 Мбит/с</option><option value="14">1080p · 14 Мбит/с</option></select><button id="link">YouTube / ссылка</button><button id="stop" hidden>Завершить</button><button id="resetRoom" title="Остановить показ, убрать выбранный источник и очистить очередь">↺ Сбросить зал</button></nav>
+<div hidden id="source"><div class="row"><b id="sourceTitle" class="grow"></b><button id="closeSite" title="Закрыть сайт">×</button></div>
+<div class="row" style="flex-wrap:wrap"><select id="season" hidden></select><select id="episode" hidden></select><button hidden id="playerOnly">Только плеер</button><button id="air" class="primary">В эфир</button><button id="toSite">К сайту ↗</button><button id="again">Найти снова</button></div>
+<small id="sourceHelp"></small></div><div id="tvTools" hidden><button class="primary" id="tvAir">В эфир</button><button id="tvShow">Открыть NOCTRA TV</button><button id="tvNext">Следующее</button><button id="tvClose">Закрыть TV</button><small id="tvNote"></small></div><div id="notice"></div></section>
+<aside id="side"><div id="chatHead" class="row"><span class="fsOnly" title="Перетащи за заголовок">⠿</span><strong class="grow">Чат зала</strong><small id="count"></small><button class="fsOnly" id="hideFloat" title="Скрыть чат (C)">×</button></div><label class="fsOnly" id="glass">Прозрачность<input id="transparency" type="range" min="0" max="100" step="1" value="36" aria-label="Прозрачность фона чата"><output id="glassValue" for="transparency">36%</output></label><label class="fsOnly" id="fadeRow"><input type="checkbox" id="fadeLive">Прозрачный текст</label><div id="people"></div><div id="msgs"><small>Здесь можно обсудить фильм</small></div><form id="chat"><input class="grow" id="msg" placeholder="Написать в чат…" autocomplete="off" maxlength="500"><button class="primary">↑</button></form><footer>created by semka with AI</footer></aside></main>
+<dialog id="preferences"><form method="dialog">
+<strong>Настройки зала</strong>
+<label>Оформление<select id="skin">
+<option value="1">Aurora · Северное сияние</option>
+<option value="2">Golden Orbit · Золотая орбита</option>
+<option value="3">Christmas Eve · Канун Рождества</option>
+<option value="4">Midnight · Новогодняя полночь</option></select></label>
+<label>Прозрачность чата на весь экран · <output id="alphaValue" for="alpha"></output><input id="alpha" type="range" min="0" max="100"></label>
+<label><input id="fadeText" type="checkbox"> Делать текст чата прозрачным</label>
+<small>Настройки сохраняются только в этом браузере.</small>
+<button class="primary">Готово</button></form></dialog>
+<dialog id="welcome"><form id="join"><b class="logo"><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f6d29c" d="M17 2a14 14 0 1 0 13 18A12 12 0 0 1 17 2Z"/><path fill="#ffeacb" d="M24 3l1.5 5.5L31 10l-5.5 1.5L24 17l-1.5-5.5L17 10l5.5-1.5Z"/></svg>NOCTRA</b><p class="tagline">Different places. Same movie.</p><h2>Как тебя зовут?</h2><input id="nick" required maxlength="24" placeholder="Имя" autofocus>
+<div hidden id="net"><strong>Как подключатся друзья?</strong>
+<label><input name="network" value="radmin" type="radio"><span>Radmin VPN<small id="radmin"></small></span></label>
+<label><input name="network" value="funnel" type="radio"><span>По ссылке · Tailscale Funnel<small id="funnel"></small></span></label>
+<div class="row"><button id="refreshNet" type="button">↻ Обновить список</button><a href="https://tailscale.com/download/windows" target="_blank" rel="noopener noreferrer">Скачать Tailscale</a></div>
+<a id="approve" hidden target="_blank" rel="noopener noreferrer">Разрешить Funnel в Tailscale ↗</a><small id="netError"></small></div><button class="primary">Войти в зал</button></form></dialog>
+<dialog id="web"><form id="webForm">
+<strong>Открыть ссылку</strong>
+<input type="url" required id="address" placeholder="https://…" autofocus>
+<small id="webHint"></small>
+<button class="primary" id="go">Открыть сайт</button>
+<button type="button" id="usual">Открыть обычной вкладкой</button><button type="button" id="asVideo">Это прямая ссылка на видео</button>
+<button type="button" id="queueLink" hidden>Добавить в очередь…</button><button type="button" id="cancelWeb">Отмена</button>
+</form></dialog>
+<script type="module">
+const $=id=>document.getElementById(id),v=$('v'),params=new URLSearchParams(location.hash.slice(1)),host=params.get('host'),id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+let room=params.get('room'),ip,s={},offset=0,ping=0,stream,rec,abort,localURL,drag=false,locked=false,media,liveGen,stamp,firstAt,es
+const note=t=>$('notice').textContent=t
+window.onunhandledrejection=e=>note(e.reason.message)
+
+const root=document.body,g=$('sky').getContext('2d')
+function line(x,y,a,b,c,w=1){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()}
+function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+function gradient(...colors){let l=g.createLinearGradient(0,0,0,1000);colors.forEach((v,i)=>l.addColorStop(i/(colors.length-1),v));return l}
+function glow(x,y,r,c){let l=g.createRadialGradient(x,y,0,x,y,r);l.addColorStop(0,c);l.addColorStop(1,c.slice(0,7)+'00');dot(x,y,r,l)}
+function poly(points,c){g.fillStyle=c;g.beginPath();points.forEach(p=>g.lineTo(...p));g.closePath();g.fill()}
+function paint(n){
+let seed=343,r=()=>((seed=seed*16807%2147483647)/2147483647)
+g.clearRect(0,0,1800,1000)
+function stars(count,bottom){for(let i=0;i<count;i++){let x=r()*1800,y=r()*bottom;dot(x,y,r()*1.9,'rgba(255,255,255,'+r()*.85+')');if(i%49===0){glow(x,y,15,'#96cdf988');line(x-6,y,x+6,y,'#faf6d8');line(x,y-6,x,y+6,'#faf6d8')}}}
+const a=['#97ffe2','#ffda95','#ff9b93','#d6beff'][n-1], dark=['#02111b','#120c09','#18070e','#0b0921'][n-1]
+root.style.setProperty('--accent',a)
+root.style.setProperty('--night',dark)
+root.style.setProperty('--line',a+'38')
+rect(0,0,1800,1000,gradient('#020407',dark,dark,a+'85'))
+glow(1130,475,630,a+'55')
+stars(980,920)
+function spark(x,y,s,c){
+ glow(x,y,s*2,c+'61')
+ g.beginPath()
+ for(let j=0;j<8;j++){let t=j*Math.PI/4,d=j%2?s*.16:s;g.lineTo(x+Math.sin(t)*d,y+Math.cos(t)*d*1.35)}
+ g.fillStyle=c;g.fill()
+}
+if(n===1){
+ for(let j=0;j<2;j++)for(let x=0;x<1800;x++){
+ let y=340+105*Math.sin(x/244+j)+47*Math.cos(x/97)+j*90,h=230+r()*85+74*Math.cos(x/65)
+ let b=g.createLinearGradient(x,y-h,x,y+40)
+ let c=j?'#72ffd0':'#7e72ff'
+ b.addColorStop(0,c+'00');b.addColorStop(.85,c+'7a');b.addColorStop(1,c+'00')
+ rect(x,y-h,1,h+40,b)
+ }
+}
+if(n===4){
+ for(let [x,y,s,c] of [[789,329,145,'#ffc883'],[1370,276,184,a],[337,204,82,a],[745,596,90,'#ffa0c2'],[1630,480,170,'#ffd9a1']]){
+ glow(x,y,s*1.3,c+'45')
+ for(let i=0;i<165;i++){
+ let t=r()*6.28,d=s*(.38+r()*.68),u=d*Math.sin(t),v=d*Math.cos(t)
+ for(let k=0;k<19;k++){let f=.28+.72*k/18;dot(x+u*f,y+v*f+d*f*f*.22, .45+r()*1.25,c+(k<12?'55':'bc'))}
+ if(i%5===0)spark(x+u,y+v+d*.22,3,c)
+ }
+ }
+}
+let X=1120,Y=492,R=276
+glow(X-125,Y-120,420,a+'a0')
+g.save();g.shadowBlur=42;g.shadowColor=a;dot(X,Y,R,a);g.restore()
+dot(X+10,Y+10,R+2,gradient('#000105',dark,'#030508'))
+glow(914,308,105,a+'e0');spark(914,308,33,'#ffffff')
+function ball(x,y,s,c){
+ line(x,0,x,y-s,c+'88',1.6);rect(x-s*.19,y-s*1.12,s*.38,s*.18,c)
+ let f=g.createRadialGradient(x-s*.46,y-s*.57,1,x,y,s)
+ ;['#fff9e6',c,c+'99','#100507',c+'ad'].forEach((v,i)=>f.addColorStop([0,.12,.43,.91,1][i],v));dot(x,y,s,f)
+}
+if(n===2){
+ line(X,0,X,Y-R,a,2);rect(X-34,Y-R-29,68,31,a)
+ for(let i=-30;i<34;i+=6)line(X+i,187,X+i,215,'#784522',2)
+ for(let [x,y,s] of [[118,300,40],[225,191,25],[734,213,28],[657,304,16],[1440,349,45],[1680,195,30]])ball(x,y,s,a)
+ for(let i=0;i<680;i++){let x=r()*1800,y=800+70*Math.sin(x/207)+r()*114;glow(x,y,r()*19+1,a+'84')}
+ for(let j=0;j<3;j++){g.save();g.translate(1120,525);g.rotate(-.43);g.beginPath();g.ellipse(0,0,410+j*14,81+j*8,0,0,Math.PI);g.strokeStyle=a+'99';g.stroke();g.restore()}
+}
+function pine(x,y,h,c,lit){
+ line(x,y,x,y-h,c,3)
+ for(let j=0;j<105;j++){
+ let t=j/105,w=h*t*(.1+.095*r()),b=y-h+t*h*.94
+ for(let k of [-1,1]){line(x,b,x+w*k,b+h*(.03+.067*t)*r(),c,h*.018)
+ if(lit&&r()<.21){let xx=x+w*k*r();glow(xx,b,12,'#ffc25aaf');dot(xx,b,2,'#ffecad')}}
+ }
+ if(lit)spark(x,y-h,14,'#ffe2a1')
+}
+if(n===1||n===3){
+ for(let j=0;j<3;j++)for(let x=0;x<1800;x+=3){
+ let y=715+83*j+33*Math.sin(x/112+j)+26*Math.cos(x/175)+r()*5
+ rect(x,y,3,1000-y,['#172333','#0c1824','#040910'][j])
+ if(x%12===0)pine(x,y,15+r()*65,['#172333','#0c1824','#040910'][j])
+ }
+ if(n===3){
+ for(let x=615;x<1450;x+=94){
+ let y=787+Math.sin(x/91)*28
+ rect(x,y,75,56,'#290f18');rect(x+53,y-37,10,31,'#28151b')
+ for(let k=0;k<40;k++)rect(x+k,y-k,78-2*k,2,k>34?'#fff':'#3e1621')
+ line(x-4,y,x+39,y-40,'#eee5e0',6);line(x+39,y-40,x+82,y,'#eee5e0',6)
+ for(let j=12;j<70;j+=22){rect(x+j,y+11,10,16,'#ffd78b');glow(x+j,y+18,33,'#ff982b9a')}
+ }
+ pine(1130,836,355,'#021310',true)
+ for(let i=0;i<65;i++){let x=i*28,y=110+93*Math.abs(Math.sin(x/205));line(x,y,x+28,110+93*Math.abs(Math.sin((x+28)/205)),'#c09873',2);glow(x,y+6,25,'#ffac49a8');dot(x,y+6,4,i%3?'#ffe6ac':'#ff5740')}
+ }else for(let x of [30,110,1710,1600,1300,1230,850,770])pine(x,934,130+r()*245,'#020c12',false)
+}
+if(n===4)for(let x=0;x<1800;){
+ let w=18+r()*53,y=870-r()*186
+ rect(x,y,w,1000-y,'#050813');line(x+w/2,y,x+w/2,y-r()*52,'#080914',3)
+ for(let u=5;u<w-4;u+=8)for(let v=y+9;v<940;v+=11)if(r()<.37)rect(x+u,v,3,5,r()<.5?a+'99':'#ffcf89ab')
+ x+=w
+}
+for(let i=0;i<310;i++){
+ let x=r()*1800,y=r()*900
+ if(i%16===0)spark(x,y,4+r()*8,a)
+ else dot(x,y,.5+r()*2.2,a+'97')
+}
+let shade=g.createLinearGradient(0,0,905,0);shade.addColorStop(0,'#00051360');shade.addColorStop(.63,'#00031155');shade.addColorStop(1,'#00000000');rect(0,0,905,1000,shade)
+
+let img=g.getImageData(0,0,1800,1000);for(let i=0;i<img.data.length;i+=4){let noise=(r()-.5)*8;for(let k=0;k<3;k++)img.data[i+k]+=noise}g.putImageData(img,0,0)
+}
+
+
+const skin=$('skin')
+skin.value=localStorage.noctraSkin||'1'
+if(!skin.value)skin.value='1'
+paint(+skin.value)
+skin.onchange=()=>{paint(+skin.value);localStorage.noctraSkin=skin.value}
+$('appearance').onclick=()=>$('preferences').showModal()
+
+
+const api=p=>'/'+p+'?k='+room+'&id='+id
+const headers={'X-Zal':'1',...(host?{Authorization:host}:{})}
+let resetVersion=0
+async function post(p,d={}){
+ const version=resetVersion
+ const r=await fetch(api(p),{method:'POST',headers,body:JSON.stringify(d)})
+ if(version!==resetVersion&&p!=='reset')return
+ if(!r.ok)throw Error(await r.text()||'Не удалось выполнить действие')
+ if(p==='next'||p==='url'){const body=await r.text();if(body&&version===resetVersion)await prepareTV(JSON.parse(body))}
+}
+let network
+const netName=()=>network==='funnel'?'Funnel':'Radmin VPN'
+async function refreshNetworks(){
+ const r=await fetch('/invite',{headers})
+ if(!r.ok){room=null;return}
+ const data=await r.json()
+ room=data.room;ip=data.ip;network=data.mode
+ $('net').hidden=false
+ const pick=network||document.querySelector('[name=network]:checked')?.value||(data.networks.radmin?'radmin':data.networks.funnel?'funnel':'radmin')
+ for(const option of document.querySelectorAll('[name=network]')){
+  option.checked=option.value===pick
+  option.disabled=!!network&&option.value!==network
+  $(option.value).textContent=option.value==='funnel'?(data.networks.funnel?'Друзьям нужен только браузер. У кого есть ссылка, тот может смотреть. Закрытие окна управления отключит Tailscale на этом ПК.':'Установи Tailscale только на ПК ведущего'):data.networks[option.value]?'Адаптер найден · '+data.networks[option.value]:'Адаптер не найден'
+ }
+ $('netError').textContent=network?'Для смены сети перезапусти зал.':''
+}
+$('refreshNet').onclick=refreshNetworks
+if(host)await refreshNetworks()
+if(!room)note('Открой действующую ссылку из окна сервера или попроси приглашение.')
+else{$('nick').value=localStorage.zalName||'';$('welcome').showModal()}
+$('welcome').oncancel=e=>e.preventDefault()
+$('join').onsubmit=async e=>{
+ e.preventDefault()
+ const name=$('nick').value.trim()
+ if(!name)return
+ if(host){
+  network=document.querySelector('[name=network]:checked').value
+  const btn=$('join').querySelector('.primary')
+  btn.disabled=true
+  $('approve').hidden=true
+  $('netError').textContent=network==='funnel'?'Проверяю Tailscale…':''
+  const poll=network==='funnel'?setInterval(async()=>{
+   try{
+    const d=await (await fetch('/progress',{headers})).json()
+    if(!btn.disabled)return
+    if(d.progress)$('netError').textContent=d.progress
+    if(d.approval&&new URL(d.approval).origin==='https://login.tailscale.com'){
+     $('approve').href=d.approval;$('approve').hidden=false
+    }
+   }catch{}
+  },700):null
+  try{
+   const r=await fetch(api('network')+'&mode='+network,{method:'POST',headers})
+   if(!r.ok){$('netError').textContent=await r.text();return}
+   ip=await r.text()
+   $('invite').textContent='Ссылка · '+netName()
+  }catch{$('netError').textContent='Проверь, запущен ли сервер.';return}
+  finally{clearInterval(poll);btn.disabled=false}
+ }
+ localStorage.zalName=name;$('welcome').close()
+ if(host){
+  $('invite').hidden=$('tools').hidden=false
+  $('hint').textContent='Выбери фильм или покажи вкладку со звуком'
+
+ }
+ es=new EventSource(api('events')+'&name='+encodeURIComponent(name))
+ es.onopen=()=>{ $('status').textContent='● В зале';if(host)post('hello');measure() }
+ es.onerror=()=>{warning('Связь прервана · подключаемся…');$('status').textContent='Связь прервана';if(es.readyState===2)note('Проверь ссылку. После перезапуска нужно новое приглашение.')}
+ const on=(t,f)=>es.addEventListener(t,e=>f(JSON.parse(e.data)))
+ on('offline',message=>{if(host){$('invite').disabled=true;note(message)}})
+ on('warning',warning);on('unrecord',unrecord);on('queue',renderQueue);on('state',apply);on('record',record)
+ on('people',a=>{$('count').textContent='В зале · '+a.length;$('people').textContent=a.map(x=>x.name+(x.admin?' ★':'')).join('  ·  ')})
+ on('chat',message);on('history',a=>{if(a.length){pending.clear();$('msgs').replaceChildren();a.forEach(message)}})
+ setInterval(measure,2500)
+}
+let tipUntil=0,tipTimer,measuring=false,baseline=0,lastDelay=0,probeFailures=0
+let badUntil=0,localRate=0,lastRecovery=0,progressAt=0,lastPosition=-1,retries=0,holdSince=0
+let lastJump=0,lastSmooth=0,loadStarted=0,liveLimit=0,healthyAt=0,waitingSince=0
+const buffers=()=>Math.min(4.5,Math.max(1.15,1+ping/240+(Date.now()<badUntil?1.3:0)))
+const targetTime=()=>s.t+(s.playing?Math.max(0,Date.now()+offset-s.at)/1000:0)
+function warning(msg){
+ if(!msg)return
+ const now=Date.now()
+ if(now<tipUntil&&$('netTip').textContent===msg)return
+ tipUntil=now+7500
+ $('netTip').textContent=msg;$('netTip').hidden=false
+ clearTimeout(tipTimer);tipTimer=setTimeout(()=>$('netTip').hidden=true,4800)
+}
+const probes=[]
+async function measure(){
+ if(measuring||es?.readyState!==1)return
+ measuring=true
+ try{
+  const a=Date.now(),r=await fetch(api('time'),{signal:AbortSignal.timeout(3200),cache:'no-store',priority:'high'})
+  if(!r.ok)throw Error()
+  const t=Number(await r.text()),b=Date.now()
+  if(!Number.isFinite(t))throw Error()
+  ping=b-a
+  probes.push({rtt:ping,shift:t-(a+b)/2});if(probes.length>6)probes.shift()
+  offset=probes.reduce((x,y)=>x.rtt<=y.rtt?x:y).shift
+  baseline=baseline?Math.min(baseline*1.012,ping||1):ping||1
+  const loaded=(s.playing||s.mode==='live')&&ping>baseline*2.2+65
+  if(loaded||ping>=220||probeFailures||lastDelay&&Math.abs(lastDelay-ping)>110){
+   badUntil=b+16000
+   warning(loaded?'Возможна перегрузка канала · '+ping+' мс':ping>=220?'Высокий пинг · '+ping+' мс':'Нестабильное соединение')
+  }
+  probeFailures=0;lastDelay=ping
+  $('status').textContent='● В зале · '+ping+' мс'
+ }catch{
+  probeFailures++;badUntil=Date.now()+18000
+  warning('Нет ответа от зала · '+probeFailures)
+ }finally{measuring=false}
+}
+function loading(on){
+ if(!on){waitingSince=0;$('loading').hidden=true;return}
+ if(!waitingSince)waitingSince=Date.now()
+ if(Date.now()-waitingSince>350)$('loading').hidden=false
+}
+v.addEventListener('playing',()=>loading(false))
+v.addEventListener('waiting',()=>{if(s.playing||s.mode==='live')loading(true)})
+function refreshVideo(reduce=false){
+ const now=Date.now()
+ if(!['url','file'].includes(s.mode)||locked)return
+ if(reduce&&!host&&s.mode==='file'&&!s.radio&&s.duration){
+  const prev=localRate||s.rate||s.bitrate||8
+  const next=prev>6?6:prev>3?3:prev>1.5?1.5:prev>.75 ? .75:0
+  if(next){
+   localRate=next;forcedEncode=s.convert=true
+   warning('Только у тебя · '+next+' Мбит/с')
+  }
+ }
+ progressAt=lastRecovery=loadStarted=now;healthyAt=0
+ const pos=Math.min(s.duration||Infinity,targetTime())
+ if(s.convert)seekStream(Math.min(s.duration-.1,pos+(s.playing&&!host?Math.min(2.6,1.05+ping/300):0)))
+ else{
+  base=0;v.src=s.mode==='file'?api('video')+'&rev='+s.rev+'&audio='+audioIndex:s.src
+  v.load()
+ }
+}
+function recover(){
+ if(locked||s.mode==='empty'||!s.mode||s.mode==='live'&&s.src===id)return loading(false)
+ const now=Date.now(),active=s.playing||s.mode==='live'
+ const advancing=v.currentTime>lastPosition+.015&&!v.seeking&&!v.paused
+ if(advancing){if(retries)note('');progressAt=now;retries=0;holdSince=0;$('retryStream').hidden=true}
+ lastPosition=v.currentTime
+ const stuck=now-progressAt
+ const stalled=active&&(v.readyState<3||stuck>900)&&!advancing
+ loading(stalled||v.readyState<1&&!v.error)
+ if(retries>=4&&!$('retryStream').hidden)return loading(false)
+ if(!active&&v.readyState>=1){progressAt=now;return}
+ if(advancing||now-lastRecovery<4000||stuck<Math.min(17000,5500+retries*2500))return
+ if(retries>=4){
+  loading(false);$('retryStream').hidden=false;return
+ }
+ retries++;lastRecovery=progressAt=now
+ if(s.mode==='live')reconnectLive(true)
+ else refreshVideo(true)
+}
+$('retryStream').onclick=()=>{
+ $('retryStream').hidden=true;retries=0
+ if(s.mode==='live')reconnectLive(true);else refreshVideo(true)
+}
+function liveFailure(signal){
+ if(signal.aborted||s.mode!=='live')return
+ abort.abort()
+ if(++retries>4){
+  loading(false);$('retryStream').hidden=false
+  return
+ }
+ const rev=s.rev,attempt=abort
+ setTimeout(()=>{if(s.rev===rev&&abort===attempt)reconnectLive(true)},700*retries)
+}
+function reconnectLive(reduce){
+ abort?.abort()
+ if(reduce)liveLimit=liveLimit===0?3:liveLimit===3?1.5:.75
+ liveGen=0;stamp=0;progressAt=Date.now()
+ abort=new AbortController();watch(abort.signal)
+}
+function resetRecovery(){
+ progressAt=loadStarted=Date.now()
+ lastRecovery=lastJump=healthyAt=holdSince=liveLimit=retries=0;lastPosition=-1
+ $('retryStream').hidden=true;loading(false)
+}
+setInterval(recover,300)
+$('resumeYes').onclick=()=>{const t=s.resume;$('resumeDialog').close();control(t,true,true)}
+$('resumeNo').onclick=()=>{$('resumeDialog').close();control(0,true,true)}
+$('resumeDialog').oncancel=e=>{e.preventDefault();$('resumeDialog').close();control(0,false,true)}
+$('invite').onclick=async()=>{
+ const url=(network==='funnel'?ip:'http://'+ip+':'+location.port)+'/#room='+room
+ try{await navigator.clipboard.writeText(url);note(network==='funnel'?'HTTPS-ссылка скопирована. Друзьям нужен только браузер.':'Ссылка скопирована. Отправь её друзьям в Radmin VPN.')}catch{prompt('Приглашение',url)}
+}
+const pending=new Map()
+function message(m){
+ const mine=pending.get(m.mid)
+ if(mine){
+  mine.querySelector('small')?.remove()
+  pending.delete(m.mid);return mine
+ }
+ const el=document.createElement('div'),b=document.createElement('b')
+ b.textContent=m.name;el.append(b,m.text);$('msgs').append(el);$('msgs').scrollTop=1e7
+ return el
+}
+$('chat').onsubmit=async e=>{
+ e.preventDefault()
+ const text=$('msg').value.trim();if(!text)return
+ const mid=id+'-'+Date.now(),el=message({name:localStorage.zalName,text}),mark=document.createElement('small')
+ mark.textContent=' · отправка…';el.querySelector('b').append(mark)
+ pending.set(mid,el);$('msg').value=''
+ try{await post('chat',{text,mid});mark.textContent=' · принято'}
+ catch{pending.delete(mid);mark.textContent=' · не доставлено';mark.style.color='#ffa08a'}
+}
+
+function toggleChat(hide){
+ document.body.classList.toggle('closed',hide)
+ $('toggle').textContent=hide?'Чат':'Скрыть чат'
+ localStorage.hideChat=hide?'1':'0'
+}
+toggleChat(localStorage.hideChat==='1')
+$('toggle').onclick=()=>toggleChat(!document.body.classList.contains('closed'))
+async function openFile(data={}){
+ note('Открываю фильм…')
+ $('pick').disabled=true
+ try{await post('open',data);note('')}catch(e){note(e.message)}finally{$('pick').disabled=false}
+}
+$('pick').onclick=()=>openFile()
+$('compat').onclick=()=>openFile({compat:true})
+$('pathBtn').onclick=()=>{
+ const path=prompt('Путь к видео на этом ПК, можно в кавычках')
+ if(path?.trim())openFile({path})
+}
+const address=$('address'),web=$('web')
+const nativeFirefox=new URLSearchParams(location.search).get('browser')==='nativefirefox'
+$('usual').hidden=nativeFirefox
+function inspectLink(){
+ address.setCustomValidity('')
+ let path=''
+ try{path=new URL(address.value).pathname}catch{}
+ const file=/\.(mp4|webm|m4v|mov)$/i.test(path)
+ $('go').textContent=file?'Включить в зале':'Найти плеер и серии'
+ $('webHint').textContent=file?'Все участники получат ссылку на видео.':'Открою сайт в соседней вкладке. Найденные сезоны и серии появятся под экраном. Для эфира потребуется выбрать вкладку со звуком.'
+ if(nativeFirefox&&!file){
+  $('go').textContent='Открыть сайт в Firefox'
+  $('webHint').textContent='Выбор серии доступен на сайте. Для автопоиска используй Chrome или Edge.'
+ }
+ if(!nativeFirefox&&/^https:\/\/(?:[\w-]+\.)*(hdrezka|rezka)\./i.test(address.value)){
+  $('go').textContent='Открыть плеер HDrezka'
+  $('webHint').textContent='Сезон и серию выбирает ведущий. Друзья увидят трансляцию вкладки.'
+ }
+ const yt=youtubeUrl(address.value)
+ $('queueLink').hidden=!yt&&!file
+ if(yt){$('go').textContent='Включить YouTube в зале';$('webHint').textContent='Откроется вкладка NOCTRA TV только у тебя. Передай её в эфир со звуком.'}
+ $('asVideo').hidden=yt||file||!path||/\.html?$/i.test(path)
+ return file
+}
+address.oninput=inspectLink
+$('link').onclick=()=>{inspectLink();web.showModal();address.select()}
+$('cancelWeb').onclick=()=>web.close()
+const panel=$('source')
+async function website(action,value,url){
+ const r=await fetch(api('site'),{method:'POST',headers,body:JSON.stringify({action,value,url})})
+ if(!r.ok)throw Error(await r.text()||'Не удалось открыть сайт. Используй обычную вкладку.')
+ return r.json()
+}
+let serialUrl,scanVersion=0,focusedSite=false
+const sourceControls=['season','episode','playerOnly','again']
+$('playerOnly').onclick=()=>scan(focusedSite?'restore':'focus')
+async function scan(action='scan',value){
+ const version=++scanVersion
+ for(const key of sourceControls)$(key).disabled=true
+ if(action==='open')for(const key of ['season','episode','playerOnly'])$(key).hidden=true
+ panel.hidden=false;panel.scrollIntoView({block:'nearest'})
+ $('sourceTitle').textContent=action==='open'?'Открываю страницу…':'Ищу плеер…'
+ try{
+  let data=await website(action,value,serialUrl)
+  if(!data.rezka&&['season','episode'].includes(action)){
+   await new Promise(r=>setTimeout(r,850))
+   data=await website('scan')
+  }
+  if(version!==scanVersion)return;panel.scrollIntoView({block:'nearest'})
+  focusedSite=!!data.focused
+  $('playerOnly').hidden=!data.rezka||(!data.video&&!focusedSite)
+  $('playerOnly').textContent=focusedSite?'Вернуть страницу':'Только плеер'
+  $('sourceTitle').textContent=data.title||new URL(serialUrl).hostname
+  for(const key of ['season','episode']){
+   const list=data[key+'s'],el=$(key),old=el.value
+   el.replaceChildren(new Option(key==='season'?'Сезон':'Серия',''),...list.map(n=>new Option((key==='season'?'Сезон ':'Серия ')+n,n)))
+   if(list.includes(data[key]))el.value=data[key]
+   else if(list.includes(old)&&action!=='open'&&!(action==='season'&&key==='episode'))el.value=old
+   el.hidden=!list.length
+  }
+  $('sourceHelp').textContent=data.video?'Плеер найден. Нажми «В эфир» и выбери вкладку с сериалом и её звук.':'Если сайт просит подтверждение или плеер ещё не появился, нажми «К сайту», затем «Найти снова».'
+  if(data.rezka&&data.video)$('sourceHelp').textContent=(focusedSite?'Включён режим плеера. ':'')+'Через «К сайту» выбери озвучку и запусти серию. Нажми «В эфир» и выбери вкладку HDrezka со звуком.'
+  if(/^(410|404|403|500|502|503)\b/.test(data.title))$('sourceHelp').textContent='Сайт не отдал страницу с плеером. Проверь «К сайту». Если ссылка работает в твоём браузере, открой зал там и покажи вкладку со звуком.'
+  if(data.video&&!data.seasons.length&&!data.episodes.length)$('sourceHelp').textContent+=' Выбор серии доступен на самом сайте, если он предусмотрен.'
+ }catch(e){if(version===scanVersion){$('sourceTitle').textContent='Проверь вкладку с сериалом';$('sourceHelp').textContent=e.message}}
+ finally{if(version===scanVersion)for(const key of sourceControls)$(key).disabled=false}
+}
+$('season').onchange=e=>e.target.value&&scan('season',e.target.value)
+$('episode').onchange=e=>e.target.value&&scan('episode',e.target.value)
+$('again').onclick=()=>scan()
+$('toSite').onclick=()=>website('show')
+$('air').onclick=()=>$('share').click()
+$('closeSite').onclick=async()=>{scanVersion++;panel.hidden=true;await website('close').catch(()=>{})}
+$('usual').onclick=()=>openLink(false,true)
+
+
+function openLink(direct,usual=false){
+ let url
+ try{url=new URL(address.value)}catch{}
+ if(!url||url.protocol!=='https:'||url.username||url.password){
+  address.setCustomValidity('Вставь HTTPS-ссылку без логина и пароля.')
+  address.reportValidity();return
+ }
+ web.close()
+ if(direct||(!usual&&youtubeUrl(url.href)))return post('url',{src:url.href})
+ if(!usual&&!nativeFirefox){serialUrl=url.href;return scan('open')}
+ note('Нажми «Показать вкладку», выбери '+url.hostname+' и включи передачу звука вкладки.')
+ window.open(url.href,'_blank','noopener,noreferrer')
+}
+$('asVideo').onclick=()=>openLink(true)
+$('webForm').onsubmit=e=>{e.preventDefault();openLink(inspectLink())}
+$('stop').onclick=()=>post('clear')
+$('resetRoom').onclick=async()=>{
+ if(!host)return
+ if(items.length&&!confirm(s.radio?'Остановить радио и очистить плейлист? Сохранённые файлы останутся на ПК.':'Остановить показ и очистить очередь? Зрители и чат останутся в зале.'))return
+ $('resetRoom').disabled=true
+ try{await post('reset')}catch(e){note(e.message)}finally{$('resetRoom').disabled=false}
+}
+function resetScreen(){
+ resetVersion++
+ scanVersion++
+ serialUrl=null;focusedSite=false;panel.hidden=true
+ for(const key of ['season','episode']){$(key).replaceChildren();$(key).hidden=true}
+ for(const key of ['queueError','sourceTitle','sourceHelp','tvNote'])$(key).textContent=''
+ for(const dlg of [languagePanel,web,listPanel])if(dlg.open)dlg.close()
+ $('webForm').reset();address.setCustomValidity('');$('queueAdd').reset()
+ closeTV()
+ drag=false;media=null;lastLoad=0
+ $('seek').value=0
+ if(isFull())document.exitFullscreen().catch(()=>{})
+ window.scrollTo(0,0)
+}
+const main=document.querySelector('main'),side=$('side'),handle=$('chatHead')
+const transparency=$('transparency')
+function setGlass(value){
+ const t=Math.max(0,Math.min(100,Number(value)))
+ transparency.value=$('alpha').value=t
+ $('alphaValue').textContent=t+'%'
+ side.style.setProperty('--text-alpha',$('fadeText').checked?1-t/100:1)
+ $('glassValue').textContent=t+'%'
+ side.style.setProperty('--chat-bg',1-t/100)
+ side.style.setProperty('--chat-blur',Math.round((1-t/100)*15)+'px')
+}
+for(const box of [$('fadeText'),$('fadeLive')]){
+ box.checked=localStorage.noctraFade==='1'
+ box.onchange=()=>{
+  $('fadeText').checked=$('fadeLive').checked=box.checked
+  localStorage.noctraFade=box.checked?'1':'0'
+  setGlass(transparency.value)
+ }
+}
+$('alpha').oninput=()=>{transparency.value=$('alpha').value;transparency.oninput()}
+setGlass(localStorage.zalTransparency??36)
+transparency.oninput=()=>{setGlass(transparency.value);localStorage.zalTransparency=transparency.value}
+const isFull=()=>document.fullscreenElement===main
+let timerUI,moveChat=null,chatPos={x:1,y:0}
+try{const p=JSON.parse(localStorage.zalPosition);if(Number.isFinite(p?.x)&&Number.isFinite(p?.y))chatPos=p}catch{}
+const limit=n=>Math.min(1,Math.max(0,n))
+function placeChat(){
+ if(!isFull()||main.classList.contains('noChat'))return
+ const dx=Math.max(0,main.clientWidth-side.offsetWidth-24),dy=Math.max(0,main.clientHeight-side.offsetHeight-114)
+ side.style.setProperty('--left',12+dx*limit(chatPos.x)+'px')
+ side.style.setProperty('--top',12+dy*limit(chatPos.y)+'px')
+}
+function chatOverlay(show){
+ main.classList.toggle('noChat',!show)
+ $('float').textContent=show?'Скрыть чат':'Чат'
+ $('float').setAttribute('aria-pressed',String(show))
+ localStorage.zalOverlay=show?'1':'0'
+ if(show){placeChat();$('msgs').scrollTop=1e7}
+ else if(side.contains(document.activeElement))main.focus({preventScroll:true})
+}
+handle.onpointerdown=e=>{
+ if(!isFull()||e.target.closest('button')||e.button!==0)return
+ const b=side.getBoundingClientRect()
+ moveChat={id:e.pointerId,x:e.clientX-b.left,y:e.clientY-b.top}
+ handle.setPointerCapture(e.pointerId)
+}
+handle.onpointermove=e=>{
+ if(!moveChat||moveChat.id!==e.pointerId)return
+ chatPos={x:limit((e.clientX-moveChat.x-12)/Math.max(1,main.clientWidth-side.offsetWidth-24)),y:limit((e.clientY-moveChat.y-12)/Math.max(1,main.clientHeight-side.offsetHeight-114))}
+ placeChat()
+}
+handle.onlostpointercapture=()=>{moveChat=null;localStorage.zalPosition=JSON.stringify(chatPos)}
+$('float').onclick=()=>chatOverlay(main.classList.contains('noChat'))
+$('hideFloat').onclick=()=>chatOverlay(false)
+function wake(){
+ if(!isFull())return
+ main.classList.remove('idle');clearTimeout(timerUI)
+ timerUI=setTimeout(()=>{
+  if(!isFull())return
+  if(drag||$('controls').matches(':hover'))return
+  main.classList.add('idle')
+ },2500)
+}
+for(const ev of ['pointermove','pointerdown','pointerup','keydown','focusin'])main.addEventListener(ev,wake)
+$('controls').addEventListener('pointerleave',wake)
+window.addEventListener('resize',placeChat)
+document.addEventListener('fullscreenchange',()=>{
+ const full=isFull()
+ if(host&&window.zalSyncWindow)window.zalSyncWindow().then(placeChat).catch(()=>{})
+ main.classList.remove('idle')
+ $('full').textContent=full?'⤢':'⛶'
+ $('full').title=full?'Выйти из полного экрана (Esc)':'На весь экран (F)'
+ if(full){chatOverlay(localStorage.zalOverlay==='1');wake();requestAnimationFrame(placeChat)}
+ else{clearTimeout(timerUI);moveChat=null}
+ main.focus({preventScroll:true})
+})
+$('full').onclick=async()=>{
+ try{if(isFull())await document.exitFullscreen();else await main.requestFullscreen({navigationUI:'hide'})}
+ catch{note('Браузер не разрешил полноэкранный режим. Открой зал в отдельной вкладке Chrome или Edge.')}
+}
+$('stage').ondblclick=e=>{if(!e.target.closest('button'))$('full').click()}
+const listPanel=$('listPanel'),qurl=$('qurl')
+let items=[],advancing=false,finishedRev=-1
+const radioMode=$('radioMode')
+radioMode.hidden=!host
+radioMode.onclick=()=>{
+ if((s.mode!=='empty'||tvItem||!panel.hidden)&&!confirm('Остановить показ и сменить режим? Обе очереди сохранятся.'))return
+ post('radio',{enabled:!s.radio}).catch(e=>note(e.message))
+}
+function radioUI(){
+ const active=!!s.radio
+ document.body.classList.toggle('radio',active)
+ radioMode.textContent=active?'Кинотеатр':'♫ Радио'
+ $('radioCard').hidden=!active||s.mode==='live'
+ $('radioTools').hidden=!active||!host
+ $('radioFiles').hidden=!active||!host
+ $('listHeading').textContent=active?'Плейлист радио':'Очередь просмотра'
+ $('queueFile').textContent=active?'＋ Аудиофайлы':'＋ Файл с ПК'
+ qurl.placeholder=active?'Ссылка на YouTube':'Ссылка на YouTube или видеофайл'
+ $('trackName').textContent=s.title||'NOCTRA Radio'
+ $('radioCard').classList.toggle('playing',!!s.playing)
+ $('unlock').textContent=active?'Включить звук':'Смотреть со звуком'
+ const index=items.findIndex(i=>i.uid===s.trackId)
+ $('radioLine').textContent=index<0?(items.length?'Выбери трек в плейлисте':host?'Добавь аудиофайлы или ссылку YouTube':'Ждём треки от ведущего'):'Трек '+(index+1)+' из '+items.length
+ $('radioStart').textContent=index<0?'▶ Запустить':index===items.length-1?'↺ С начала':'Следующий →'
+ $('radioStart').disabled=$('saveList').disabled=!items.length
+ $('radioPrev').disabled=index<1
+}
+$('radioStart').onclick=()=>nextItem()
+$('radioPrev').onclick=()=>{const i=items.findIndex(x=>x.uid===s.trackId);if(i>0)nextItem(items[i-1].uid)}
+$('radioPlaylist').onclick=()=>$('queueButton').click()
+async function radioRequest(action,config){
+ const out=listPanel.open?$('queueError'):$('notice')
+ out.textContent=''
+ try{
+  const res=await fetch(api('playlist'),{method:'POST',headers,body:JSON.stringify({action,config})})
+  const text=await res.text()
+  if(!res.ok)throw Error(text||'Действие недоступно.')
+  if(action==='import'&&listPanel.open)listPanel.close()
+  ;(listPanel.open?out:$('notice')).textContent=text
+ }catch(e){out.textContent=e.message}
+}
+$('radioAdd').onclick=()=>radioRequest('add')
+$('saveList').onclick=()=>radioRequest('save')
+$('loadList').onclick=()=>$('listFile').click()
+$('listFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value=''
+ if(!file)return
+ try{
+  if(file.size>2000000)throw Error()
+  const cfg=JSON.parse(await file.text())
+  if(cfg.format!=='noctra-radio'||cfg.version!==1||!Array.isArray(cfg.tracks)||!cfg.tracks.length||cfg.tracks.length>500)throw Error()
+  const preview=cfg.tracks.map(t=>t.file||t.youtube)
+  if(preview.some(x=>typeof x!=='string'||/[\r\n]/.test(x)))throw Error()
+  $('importPreview').textContent=preview.join('\n')
+  $('confirmList').textContent='Загрузить · '+preview.length
+  $('confirmList').onclick=()=>{$('importDialog').close();radioRequest('import',cfg)}
+  $('importDialog').showModal()
+ }catch{note('Выбери плейлист JSON, сохранённый в NOCTRA Radio.')}
+}
+$('cancelList').onclick=()=>$('importDialog').close()
+
+function youtubeUrl(raw){
+ try{return /^(?:(?:www|music|m)\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(new URL(raw).hostname)}catch{return false}
+}
+$('queueButton').onclick=()=>{listPanel.showModal();if(host)qurl.focus()}
+$('queueAdd').hidden=!host
+$('queueClose').onclick=()=>listPanel.close()
+async function nextItem(uid,ended=false){
+ if(!host||advancing)return
+ if(s.radio&&!uid&&!ended&&items.length&&s.trackId===items.at(-1).uid)uid=items[0].uid
+ advancing=true
+ try{await post('next',{uid,ended,rev:s.rev});if(listPanel.open&&!ended)listPanel.close()}
+ catch(e){note(e.message);$('queueError').textContent=e.message}
+ finally{advancing=false}
+}
+function finished(){
+ if(!host||!s.playing||finishedRev===s.rev)return
+ finishedRev=s.rev
+ nextItem(null,true)
+}
+function renderQueue(rows){
+ items=rows
+ radioUI()
+ $('tvNext').disabled=!items.length
+ $('queueButton').textContent=(s.radio?'Плейлист · ':'Очередь · ')+rows.length
+ $('nextItem').hidden=!host||!rows.length
+ $('nextItem').textContent=s.radio?$('radioStart').textContent:s.mode==='empty'?'Запустить очередь':'Следующее видео'
+ const box=$('queueList')
+ box.replaceChildren()
+ if(!rows.length)box.textContent='Очередь пока пуста'
+ rows.forEach(({title,uid},i)=>{
+  const row=document.createElement('div'),label=document.createElement('span')
+  row.className=s.radio&&s.trackId===uid?'row current':'row';label.className='grow';label.textContent=(i+1)+'. '+title;row.append(label)
+  if(host)for(const [action,symbol,name] of [['play','▶',s.radio?'Слушать сейчас':'Смотреть сейчас'],['up','↑','Выше'],['down','↓','Ниже'],['remove','×','Убрать']]){
+   const b=document.createElement('button')
+   b.textContent=symbol;b.title=name;b.setAttribute('aria-label',name)
+   b.disabled=(action==='up'&&!i)||(action==='down'&&i===rows.length-1)
+   b.onclick=()=>action==='play'?nextItem(uid):post('editQueue',{uid,action}).catch(e=>$('queueError').textContent=e.message)
+   row.append(b)
+  }
+  box.append(row)
+ })
+}
+$('nextItem').onclick=()=>nextItem()
+async function enqueue(file){
+ if(s.radio&&file)return radioRequest('add')
+ $('queueError').textContent=''
+ try{
+  if(!file&&!youtubeUrl(qurl.value)&&!/^https:\/\//i.test(qurl.value))throw Error('Нужна HTTPS-ссылка.')
+  await post('enqueue',file?{file:true}:{src:qurl.value,label:$('qlabel').value})
+  if(!file){qurl.value=$('qlabel').value='';qurl.focus()}
+ }catch(e){$('queueError').textContent=e.message}
+}
+$('queueAdd').onsubmit=e=>{e.preventDefault();enqueue(false)}
+$('queueFile').onclick=()=>enqueue(true)
+$('queueLink').onclick=()=>{qurl.value=address.value;web.close();$('queueButton').click()}
+let tv=null,tvItem=null,tvActive=false,tvToken='',tvWindow=null
+function closeTV(){
+ tv?.postMessage({action:'close'});tv?.close();tv=null;tvWindow=null;tvActive=false;tvItem=null
+ $('tvTools').hidden=true;$('tvAir').hidden=false
+}
+function tvNote(text){$('tvNote').textContent=text}
+function launchTV(){
+ if(!tvItem)return
+ tv?.close()
+ tvToken=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+ tv=new BroadcastChannel('noctra-tv-'+tvToken)
+ tv.onmessage=({data})=>{
+  if(data.event==='ready'){
+   tv.postMessage({action:'load',src:tvItem.src,playing:false})
+   tvNote('Нажми «В эфир» и выбери вкладку NOCTRA TV со звуком.')
+   $('tvAir').disabled=false
+  }
+  if(data.event==='closed'){
+   const active=tvActive
+   closeTV()
+   if(active&&stream)post('clear')
+  }
+  if(data.event==='error')tvNote(data.message)
+  if(data.event==='ended'&&tvActive&&data.src===tvItem.src){
+   if(items.length&&(!s.radio||s.trackId!==items.at(-1).uid))nextItem()
+   else tvNote('Ролик закончился. Добавь видео в очередь или заверши эфир.')
+  }
+ }
+ $('tvAir').disabled=true
+ tvWindow=window.open('/tv#'+tvToken,'_blank')
+ if(!tvWindow)tvNote('Браузер заблокировал вкладку. Нажми «Открыть NOCTRA TV».')
+}
+async function prepareTV(item){
+ if(!host)return
+ $('tvTools').hidden=false
+ if(tvActive&&stream&&tv&&!tvWindow?.closed){
+  await post('tvSwitch',{uid:item.uid,video:item.src,rev:s.rev})
+  tvItem=item
+  tv.postMessage({action:'load',src:item.src,playing:true})
+  tvNote('YouTube в эфире · Управление во вкладке NOCTRA TV')
+  return
+ }
+ tvItem=item
+ if(tv&&tvWindow&&!tvWindow.closed)tv.postMessage({action:'load',src:item.src,playing:false})
+ else launchTV()
+}
+$('tvShow').onclick=()=>tvWindow&&!tvWindow.closed?tvWindow.focus():launchTV()
+$('tvAir').onclick=()=>share(true)
+$('tvClose').onclick=()=>{if(tvActive)post('clear');closeTV()}
+$('tvNext').onclick=()=>nextItem()
+
+
+function volume(n){
+ v.volume=limit(n);$('vol').value=v.volume
+ $('mute').textContent=v.volume?'🔊':'🔇'
+}
+let prevVolume=1
+$('vol').oninput=()=>volume(+$('vol').value)
+$('mute').onclick=()=>{if(v.volume){prevVolume=v.volume;volume(0)}else volume(prevVolume)}
+function skip(n){if(!$('play').hidden&&Number.isFinite(total()))control(Math.max(0,Math.min(total(),elapsed()+n)),s.playing,true)}
+$('back').onclick=()=>skip(-10)
+$('ahead').onclick=()=>skip(10)
+function updateButtons(){
+ $('back').hidden=$('ahead').hidden=$('play').hidden
+ $('play').title=s.playing?'Пауза':'Воспроизвести'
+}
+document.onkeydown=e=>{
+ if(e.key==='Escape'&&isFull()&&!document.querySelector('dialog[open]')){e.preventDefault();document.exitFullscreen().catch(()=>{});return}
+ if(e.target.matches('input:not([type=range]),select,textarea')||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]'))return
+ if(e.target.matches('input[type=range]')&&e.key.startsWith('Arrow'))return
+ const action={KeyF:()=>$('full').click(),KeyM:()=>$('mute').click(),KeyC:()=>isFull()?$('float').click():$('toggle').click(),ArrowLeft:()=>skip(-10),ArrowRight:()=>skip(10),ArrowUp:()=>volume(v.volume+.05),ArrowDown:()=>volume(v.volume-.05),Space:()=>{if(!$('play').hidden)$('play').click()}}[e.code]
+ if(action){e.preventDefault();action();wake()}
+}
+
+const languagePanel=$('languagePanel'),voice=$('voice'),sub=$('sub')
+let audioIndex=0,forcedEncode=false,cues=[],subVersion=0,localSubs=[],delaySub=0
+function resetTracks(next){
+ audioIndex=next.defaultAudio||0;subVersion++;cues=[];localSubs=[];delaySub=0
+ $('subShift').value='0';$('subNote').textContent='';$('caption').textContent=''
+ languagePanel.close()
+ voice.replaceChildren(...(next.audios||[]).map(t=>new Option((t.index+1)+'. '+t.label,t.index)))
+ if(!voice.options.length)voice.add(new Option('Нет доступных дорожек',0))
+ voice.value=String(audioIndex);voice.disabled=voice.options.length<2
+ sub.replaceChildren(new Option('Выключены','off'),...(next.subs||[]).map(t=>new Option((t.index+1)+'. '+t.label,t.index)))
+ $('languages').hidden=next.radio||!['url','file'].includes(next.mode)
+}
+$('languages').onclick=()=>languagePanel.showModal()
+$('langDone').onclick=()=>{languagePanel.close();main.focus({preventScroll:true});wake()}
+voice.onchange=()=>{
+ audioIndex=Number(voice.value)
+ s.convert=forcedEncode||audioIndex!==s.defaultAudio
+ const pos=s.t+(s.playing?Math.max(0,Date.now()+offset-s.at)/1000:0)
+ v.pause()
+ if(s.convert)seekStream(pos)
+ else{base=0;v.src=api('video')+'&rev='+s.rev+'&audio='+audioIndex}
+ $('subNote').textContent='Озвучка изменена только у тебя.'
+}
+function parseSubs(raw){
+ const seconds=t=>t.replace(',','.').split(':').reduce((n,x)=>n*60+Number(x),0)
+ const out=[]
+ for(const block of raw.replace(/^\uFEFF/,'').replace(/\r/g,'').split(/\n[ \t]*\n/)){
+  const lines=block.split('\n'),i=lines.findIndex(x=>x.includes('-->'))
+  if(i<0)continue
+  const parts=lines[i].trim().match(/^([\d:.,]+)\s*-->\s*([\d:.,]+)/)
+  if(!parts)continue
+  const start=seconds(parts[1]),end=seconds(parts[2])
+  const text=lines.slice(i+1).join('\n').replace(/<[^>]*>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').trim()
+  if(text&&end>start)out.push({start,end,text})
+ }
+ if(!out.length)throw Error('Нет читаемых субтитров. Попробуй SRT или VTT.')
+ return out.sort((a,b)=>a.start-b.start)
+}
+function renderSubs(){
+ const now=elapsed()-delaySub
+ let l=0,r=cues.length
+ while(l<r){const m=(l+r)>>1;if(cues[m].start<=now)l=m+1;else r=m}
+ const lines=[]
+ for(let j=l-1;j>=0&&j>=l-10;j--)if(now<cues[j].end)lines.unshift(cues[j].text)
+ const text=lines.join('\n')
+ if($('caption').textContent!==text)$('caption').textContent=text
+}
+setInterval(()=>{if(cues.length)renderSubs()},90)
+$('subShift').oninput=e=>{delaySub=Number(e.target.value)||0;renderSubs()}
+sub.onchange=async()=>{
+ const token=++subVersion,val=sub.value
+ cues=[];renderSubs();$('subNote').textContent=''
+ if(val==='off')return
+ try{
+  $('subNote').textContent='Загружаю субтитры…'
+  let result
+  if(val.startsWith('local'))result=localSubs[Number(val.slice(5))]
+  else{
+   const r=await fetch(api('subtitles')+'&movie='+s.movieKey+'&track='+val)
+   if(!r.ok)throw Error('Не удалось прочитать встроенные субтитры.')
+   result=parseSubs(await r.text())
+  }
+  if(token!==subVersion)return
+  cues=result;renderSubs();$('subNote').textContent='Субтитры включены только у тебя.'
+ }catch(e){if(token===subVersion){sub.value='off';$('subNote').textContent=e.message}}
+}
+$('addSub').onclick=()=>$('localSub').click()
+$('localSub').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return
+ const token=subVersion
+ try{
+  if(f.size>16000000)throw Error('Выбери файл субтитров до 16 МБ.')
+  const bytes=await f.arrayBuffer()
+  if(token!==subVersion)return
+  let raw=new TextDecoder().decode(bytes)
+  if(raw.includes('�'))raw=new TextDecoder('windows-1251').decode(bytes)
+  const val='local'+localSubs.length
+  localSubs.push(parseSubs(raw));sub.add(new Option(f.name,val));sub.value=val;sub.onchange()
+ }catch(e){$('subNote').textContent=e.message}
+}
+
+let base=0,lastLoad=0
+const elapsed=()=>base+v.currentTime
+const total=()=>s.convert?s.duration:v.duration
+function seekStream(t){
+ lastLoad=loadStarted=progressAt=Date.now();base=Math.max(0,Math.min(t,s.duration-.1))
+ v.src=api('video')+'&rev='+s.rev+'&from='+base+'&audio='+audioIndex+'&limit='+localRate
+}
+function control(t=elapsed(),playing=!s.playing,seek=false){return post('sync',{rev:s.rev,t,playing,seek})}
+$('play').onclick=()=>control(v.ended?0:elapsed())
+$('seek').oninput=()=>{drag=true;$('clock').textContent=fmt(+$('seek').value)+' / '+fmt(total())}
+$('seek').onchange=()=>{drag=false;control(+$('seek').value,s.playing,true)}
+let starting=false
+async function start(){
+ if(locked||!v.paused||starting)return
+ starting=true;const rev=s.rev
+ try{await v.play()}catch(e){if(e.name==='NotAllowedError'&&rev===s.rev){locked=true;$('unlock').hidden=false}}finally{starting=false}
+}
+$('unlock').onclick=()=>{locked=false;$('unlock').hidden=true;start()}
+$('rate').onchange=()=>post('rate',{rate:Number($('rate').value)})
+function apply(next){
+ if(next.mode!==s.mode||next.movieKey!==s.movieKey||next.src!==s.src)resetTracks(next)
+ if(next.rev!==s.rev)localRate=0
+ next.sourceConvert=next.convert
+ forcedEncode=!!(next.convert||(next.mode==='file'&&!host&&(next.rate||localRate)))
+ next.convert=forcedEncode||(next.mode==='file'&&audioIndex!==next.defaultAudio)
+ $('rate').hidden=next.radio||next.mode!=='file'||!next.duration
+ $('rate').value=String(next.rate||0)
+ const changed=next.rev!==s.rev,trackChanged=next.trackId!==s.trackId;s=next
+ const movie=['file','url'].includes(s.mode)
+ if(!s.playing)finishedRev=-1
+ if(changed&&s.reset)resetScreen()
+ if(changed||trackChanged)renderQueue(items);else if(s.radio)radioUI()
+ $('play').hidden=$('seek').hidden=!movie
+ $('play').textContent=s.playing?'Ⅱ':'▶';updateButtons()
+ if(s.tv)$('title').textContent=s.title
+ if(!s.resume)$('resumeDialog').close()
+ if(changed){
+  resetRecovery()
+  if(host&&s.resume){
+   $('resumeTitle').textContent=s.title+' · '+fmt(s.resume)
+   if(!$('resumeDialog').open)$('resumeDialog').showModal()
+  }
+  if(tv&&!s.tv)closeTV()
+  base=0;$('compat').hidden=s.mode!=='file'||forcedEncode
+  note('');$('clock').textContent=$('info').textContent=''
+  locked=false;$('unlock').hidden=true
+  abort?.abort();liveGen=0;stamp=0
+  if(stream&&(s.mode!=='live'||s.src!==id))endCapture()
+  v.pause();v.srcObject=null;v.removeAttribute('src');v.load();v.muted=false;v.playbackRate=1
+  if(localURL){URL.revokeObjectURL(localURL);localURL=null}
+  $('empty').hidden=s.radio||s.mode!=='empty';$('stop').hidden=s.mode==='empty'
+  $('title').textContent=s.title||(s.radio?'Радио':'Кинозал')
+
+  if(s.convert)seekStream(s.t+(s.playing?Math.max(0,Date.now()+offset-s.at)/1000:0))
+  else if(movie)v.src=s.mode==='file'?api('video')+'&rev='+s.rev:s.src
+  if(s.mode==='live'){
+   if(s.src===id&&stream){v.muted=true;v.srcObject=stream;start();if(!stream.getAudioTracks().length)note('Браузер не передал звук. Попробуй показ вкладки со звуком в Chrome или Edge.');$('info').textContent='Эфир · Управляй фильмом в исходной вкладке. Здесь предпросмотр без звука.'}
+   else{abort=new AbortController();watch(abort.signal)}
+  }
+ }else if(s.convert&&Math.abs(elapsed()-targetTime())>.35){
+  seekStream(targetTime())
+ }
+ tick(true)
+}
+const fmt=t=>new Date(Math.max(0,t)*1000).toISOString().slice(11,19)
+function tick(force=false){
+ const now=Date.now()
+ if(s.mode==='live'){
+  if(s.src!==id&&stamp&&v.buffered.length){
+   const end=v.buffered.end(v.buffered.length-1),lag=end-v.currentTime
+   const age=(now+offset-stamp)/1000,behind=age-v.currentTime,goal=buffers()
+   if(behind>goal+4&&lag<1&&now-lastRecovery>10000){
+    lastRecovery=now;reconnectLive(true);return
+   }
+   if(behind>goal+.9&&!v.seeking&&lag>.8&&now-lastJump>2200){
+    lastJump=now;v.currentTime=Math.max(v.currentTime,Math.min(end-.55,age-goal))
+   }
+   if(v.readyState>=2&&age>=goal&&(lag>=Math.min(goal*.65,1.8)||age>goal+1))start()
+   $('info').textContent='Эфир · Задержка ≈ '+Math.max(0,behind).toFixed(1)+' с · Буфер '+Math.max(0,lag).toFixed(1)+' с'
+  }
+  return
+ }
+ if(!['file','url'].includes(s.mode)||!Number.isFinite(total())||v.readyState<1)return
+ const target=Math.min(total(),targetTime()),diff=target-elapsed(),drift=Math.abs(diff)
+ const runNow=s.playing&&now+offset>=s.at
+ if(!runNow&&!v.paused)v.pause()
+ let ahead=0
+ for(let i=0;i<v.buffered.length;i++)if(v.buffered.start(i)<=v.currentTime+.05&&v.buffered.end(i)>=v.currentTime)ahead=v.buffered.end(i)-v.currentTime
+ const goal=host ? .25:buffers()
+ if(!host&&s.playing&&!s.radio&&s.mode==='file'&&s.duration&&now-lastRecovery>5500&&now-loadStarted>3800){
+  if((diff>2.8&&ahead<diff||now<badUntil&&ahead<.7&&diff>.55)&&(localRate||s.rate||s.bitrate)>.75){
+   refreshVideo(true);return
+  }
+  if(localRate&&ahead>6&&drift<.4&&now>=badUntil){
+   if(!healthyAt)healthyAt=now
+   if(now-healthyAt>60000){
+    const ceiling=s.rate||s.bitrate
+    localRate=localRate===.75&&ceiling>=1.5?1.5:localRate===1.5&&ceiling>=3?3:localRate===3&&ceiling>=6?6:0
+    if(localRate===s.rate)localRate=0
+    forcedEncode=!!(s.sourceConvert||localRate||s.rate)
+    s.convert=forcedEncode||audioIndex!==s.defaultAudio
+    refreshVideo();return
+   }
+  }else healthyAt=0
+ }
+ const hard=force||!s.playing||drift>(host?1.35:.45)
+ if(!v.seeking&&hard&&drift>(force&&!s.playing ? .12:.38)&&(force||now-lastJump>2600)){
+  if(!s.convert&&(force||diff<0||ahead>diff+.15||drift>2.5)){
+   v.currentTime=target;lastJump=now
+  }else if(s.convert&&diff>.38&&ahead>diff+.4&&v.seekable.length&&v.seekable.end(v.seekable.length-1)>=target-base){
+   lastJump=now;v.currentTime=target-base
+  }else if(s.convert&&drift>1.8&&runNow&&now-lastLoad>7200&&(diff<0||ahead<diff+.3)){
+   seekStream(target+Math.min(3,drift*.7));return
+  }
+ }
+ // Avoid repeated audio time stretching on the host and Firefox.
+ if(!host&&!/Firefox\//.test(navigator.userAgent)&&now-lastSmooth>1200){
+  const speed=runNow&&ahead>.65&&drift>.22&&drift<1.1?1+Math.sign(diff)*.025:1
+  if(v.playbackRate!==speed)v.playbackRate=speed
+  lastSmooth=now
+ }
+ if(runNow&&target<total()&&v.paused&&!locked&&!v.seeking){
+  if(!holdSince)holdSince=now
+  if((!s.convert||diff>-.12)&&(ahead>=goal||total()-target<goal||now-holdSince>1400))start()
+ }
+ if((v.ended||target>=total())&&s.playing&&host)finished()
+ $('seek').max=total();if(!drag)$('seek').value=elapsed()
+ $('clock').textContent=fmt(drag?+$('seek').value:elapsed())+' / '+fmt(total())
+ $('info').textContent=(s.convert?'FFmpeg · ':'')+(s.mode==='file'?((localRate||s.rate)?(host?'Друзьям ':'')+(localRate||s.rate)+' Мбит/с · ':s.radio&&s.convert?'256 кбит/с · ':'Оригинал · ')+ 'Буфер '+ahead.toFixed(1)+' с · ':'')+(v.readyState<3?'Подгрузка…':'Общая шкала времени · Отклонение '+Math.round(drift*1000)+' мс')
+}
+setInterval(()=>tick(),120)
+v.onloadedmetadata=()=>tick(true)
+v.onerror=()=>note(s.radio?'Не получилось воспроизвести трек. Проверь файл или выбери следующий.':'Видео не воспроизводится. Проверь доступ к ссылке и кодек. Для файла попробуй MP4 с H.264 и AAC.')
+
+$('quality').onchange=()=>{if(stream)note('Чтобы изменить качество, заново выбери вкладку.')}
+function endCapture(){
+ for(const gen of recorders.keys())unrecord(gen)
+ stream?.getTracks().forEach(t=>t.stop());stream=null
+}
+$('share').onclick=()=>share(false)
+async function share(forTV){
+ const version=resetVersion
+ if(forTV&&!tvItem)return
+ if(!navigator.mediaDevices?.getDisplayMedia)return note('Запусти ведущего с адреса 127.0.0.1 в Chrome или Edge.')
+ try{
+ const bitrate=+$('quality').value
+ const src=await navigator.mediaDevices.getDisplayMedia({video:{width:{max:bitrate===4?1280:1920},height:{max:bitrate===4?720:1080},frameRate:{max:30}},audio:{suppressLocalAudioPlayback:false}})
+ if(version!==resetVersion){src.getTracks().forEach(t=>t.stop());return}
+ const mime='video/webm;codecs=vp8'+(src.getAudioTracks().length?',opus':'')
+ if(!MediaRecorder.isTypeSupported(mime)||!MediaSource.isTypeSupported(mime)){src.getTracks().forEach(t=>t.stop());return note('Используй Chrome или Edge')}
+ if(forTV){
+  const track=src.getVideoTracks()[0]
+  if(!tvItem||!src.getAudioTracks().length||track.getSettings().displaySurface&&track.getSettings().displaySurface!=='browser'||(track.getCaptureHandle?.()?.handle?track.getCaptureHandle().handle!==tvToken:!confirm('Выбрана вкладка NOCTRA TV? После подтверждения её изображение и звук увидят все зрители.'))){
+   src.getTracks().forEach(t=>t.stop())
+   return tvNote('Выбери именно вкладку NOCTRA TV и включи передачу звука вкладки.')
+  }
+ }
+ endCapture();stream=src
+ src.getVideoTracks()[0].onended=()=>{if(stream===src)post('clear')}
+ try{await post('live',{mime,...(forTV?{uid:tvItem.uid,video:tvItem.src}:{})})}
+ catch(e){endCapture();throw e}
+ if(forTV&&tv){
+  tvActive=true;$('tvAir').hidden=true
+  tv.postMessage({action:'play'})
+  tvNote('YouTube в эфире · Управление во вкладке NOCTRA TV')
+ }
+ if(!src.getAudioTracks().length)note('Браузер не передал звук. Попробуй показ вкладки со звуком в Chrome или Edge.')
+ }catch(e){if(e.name!=='NotAllowedError')note(e.message)}
+}
+const recorders=new Map()
+function unrecord(gen){
+ const rec=recorders.get(gen)
+ recorders.delete(gen)
+ if(rec&&rec.state!=='inactive')rec.stop()
+}
+function record({gen,limit}){
+ if(!stream||s.src!==id||recorders.has(gen))return
+ const bitrate=Math.min(+$('quality').value,limit||Infinity)
+ const r=new MediaRecorder(stream,{mimeType:s.mime,videoBitsPerSecond:bitrate*1e6,audioBitsPerSecond:160000})
+ recorders.set(gen,r)
+ const origin=Date.now()+offset
+ let chain=Promise.resolve(),pendingBytes=0
+ r.ondataavailable=e=>{
+  if(!e.data.size||recorders.get(gen)!==r)return
+  pendingBytes+=e.data.size
+  if(pendingBytes>8000000){unrecord(gen);return}
+  chain=chain.then(async()=>{
+   if(recorders.get(gen)!==r)return
+   const resp=await fetch(api('chunk')+'&gen='+gen+'&origin='+origin,{method:'POST',headers,body:e.data})
+   if(!resp.ok)throw Error()
+  }).catch(()=>{if(recorders.has(gen)){unrecord(gen);warning('Сбой передачи одному из зрителей')}}).finally(()=>pendingBytes-=e.data.size)
+ }
+ r.start(250)
+}
+async function watch(signal){
+ try{
+ const resp=await fetch(api('watch')+'&limit='+liveLimit,{signal})
+ if(!resp.ok)throw Error('Эфир недоступен')
+ const reader=resp.body.getReader()
+ let pending=new Uint8Array(),queue=[],sb
+ function append(){if(sb&&!sb.updating&&queue.length){
+ if(v.currentTime>35&&sb.buffered.length&&sb.buffered.start(0)<v.currentTime-30)sb.remove(0,v.currentTime-15)
+ else try{sb.appendBuffer(queue.shift())}catch{liveFailure(signal)}
+ }}
+ while(!signal.aborted){
+ const {done,value}=await reader.read()
+ if(done)break
+ const buf=new Uint8Array(pending.length+value.length);buf.set(pending);buf.set(value,pending.length);pending=buf
+ while(pending.length>=16){
+ const h=new DataView(pending.buffer,pending.byteOffset),gen=h.getUint32(0),len=h.getUint32(4)
+ if(pending.length<len+16)break
+ if(gen!==liveGen){
+ stamp=h.getFloat64(8);liveGen=gen;queue=[];sb=null
+ if(localURL)URL.revokeObjectURL(localURL)
+ const m=media=new MediaSource()
+ v.src=localURL=URL.createObjectURL(m);note('')
+ m.onsourceopen=()=>{
+ if(m!==media||signal.aborted||sb)return
+ try{sb=m.addSourceBuffer(s.mime);sb.onupdateend=append;sb.onerror=()=>{liveFailure(signal)};append()}catch{note('Формат трансляции не поддерживается браузером.')}
+ }
+ }
+ if(queue.length>36){liveFailure(signal);return}
+ queue.push(pending.slice(16,len+16));pending=pending.subarray(len+16);append()
+ }
+ }
+ }catch(e){if(!signal.aborted)note('Эфир прерван. Переподключение…')}
+ if(!signal.aborted)liveFailure(signal)
+}
+</script></html>

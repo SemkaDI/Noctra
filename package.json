@@ -1,0 +1,26 @@
+{
+  "name": "noctra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NOCTRA • совместный просмотр и радио для Windows",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.62.1"
+  },
+  "author": "Semka",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SemkaDI/Noctra.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SemkaDI/Noctra/issues"
+  },
+  "homepage": "https://github.com/SemkaDI/Noctra#readme"
+}
