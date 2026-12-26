@@ -21,9 +21,16 @@ if (!(Test-Path runtime\node_modules\playwright-core\package.json) -and !(Test-P
     & npm.cmd install --ignore-scripts
     if ($LASTEXITCODE) {throw 'Failed to install playwright-core'}
 }
+$version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected X.Y.Z in package.json' }
+@(
+    "[assembly: System.Reflection.AssemblyVersion(""$version.0"")]"
+    "[assembly: System.Reflection.AssemblyFileVersion(""$version.0"")]"
+    "[assembly: System.Reflection.AssemblyInformationalVersion(""$version"")]"
+) | Set-Content runtime\Version.cs -Encoding ASCII
 foreach ($name in 'Noctra','Picker') {
     $dest = if ($name -eq 'Picker') { 'runtime\Picker.exe' } else { 'Noctra.exe' }
-    & $compiler /nologo /target:winexe /codepage:65001 /optimize+ /win32icon:Source\Noctra.ico "/out:$dest" "Source\$name.cs"
+    & $compiler /nologo /target:winexe /codepage:65001 /optimize+ /win32icon:Source\Noctra.ico "/out:$dest" "Source\$name.cs" runtime\Version.cs
     if ($LASTEXITCODE) { throw "Compilation failed for $name" }
 }
 & .\runtime\node.exe --check server.mjs
