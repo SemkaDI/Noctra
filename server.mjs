@@ -5,7 +5,7 @@ import {updater} from './update.mjs'
 const updates=updater(process.cwd(),process.env.LOCALAPPDATA||os.homedir())
 import {identify,working,selectEncoder,encodeStream} from './hardware.mjs'
 import {deliver} from './delivery.mjs'
-import {installed,startFx,admit,guestServer} from './tunnel.mjs'
+import {installed,loginFx,startFx,admit,guestServer} from './tunnel.mjs'
 import {connect,watchExit,settings,saveSettings} from './connection.mjs'
 import {launch,site} from './cinema.mjs'
 import {spawn} from 'node:child_process'
@@ -183,7 +183,7 @@ async function connectNetwork(choice){
  if(mode===choice&&mode)return
  if(mode||connecting)throw Error('Сеть уже выбрана. Чтобы сменить её, перезапусти зал.')
  if(choice==='fx'){
-  if(!installed())throw Error('Установи fxTunnel CLI для Windows и выполни fxtunnel login.')
+  if(!installed())throw Error('Установи fxTunnel для Windows и нажми «Обновить список».')
   connecting=true
   try{
    const result=await startFx(viewers,child=>{
@@ -511,8 +511,29 @@ async function handler(req,res){
   saveSettings(q)
   return done()
  }
+ if(p==='/fx-login'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
+  if(!installed()||mode||connecting||req.headers['x-confirm']!=='login')return done(409)
+  connecting=true
+  const cancel=new AbortController()
+  res.once('close',()=>cancel.abort())
+  res.writeHead(200,{'Content-Type':'application/x-ndjson'})
+  const emit=data=>{if(!res.destroyed)res.write(JSON.stringify(data)+'\n')}
+  emit({waiting:true})
+  try{
+   await loginFx(cancel.signal,emit)
+   emit({success:true})
+  }catch(e){emit({error:e.message.startsWith('Вход')||e.message.startsWith('Время')||e.message.startsWith('Не удалось')?e.message:'Ошибка входа в fxTunnel.'})}
+  finally{connecting=false;res.end()}
+  return
+ }
  if(p==='/network'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
-  try{await connectNetwork(q.get('mode'));return done(200,ip)}catch(e){return done(409,e.message)}
+  try{await connectNetwork(q.get('mode'));return done(200,ip)}catch(e){
+   if(q.get('mode')==='fx'&&installed()){
+    if(e.message.startsWith('fxTunnel просит'))res.setHeader('X-Fx-Login','ask')
+    else if(e.message.startsWith('fxTunnel не создал'))res.setHeader('X-Fx-Login','offer')
+   }
+   return done(409,e.message)
+  }
  }
  if(p==='/events'){
   if(current){

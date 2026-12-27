@@ -66,3 +66,29 @@ test('Only accept expected HTTPS address, release loopback listener on exit',asy
  assert.ok(closed)
  assert.ok(!guest.listening)
 })
+
+import {fxFailure,loginFx,deviceInfo} from '../tunnel.mjs'
+test('Only show device code with official browser URLs',()=>{
+ const info=url=>deviceInfo('Open this URL in your browser: '+url+'\nand enter the code: \x1b[1mABCD-2345\x1b[0m\n')
+ assert.equal(info('https://fxtun.ru/device').code,'ABCD-2345')
+ for(const url of ['https://fxtun.dev.example.org/device','http://fxtun.ru/device','https://fxtun.ru@example.org/'])assert.equal(info(url),undefined)
+ assert.match(fxFailure('not logged in'),/просит/)
+ assert.match(fxFailure('dial tcp timeout fxtunnel login'),/недоступен/)
+ assert.match(fxFailure('tunnel limit exceeded'),/лимит/)
+ assert.doesNotMatch(fxFailure('unknown private output'),/private/)
+})
+test('Browser authorization accepts fragmented output, stops on cancellation and timeout',async()=>{
+ for(const mode of ['success','abort','timeout']){
+  const c=new AbortController(),child=new EventEmitter()
+  let stopped=0,count=0
+  child.stop=()=>stopped++
+  const task=loginFx(c.signal,()=>count++,args=>{assert.deepEqual(args,['login']);return child},50)
+  child.emit('message','Open this URL in your browser: https://fxtun.dev/dev')
+  child.emit('message','ice\nand enter the code: TEST-ONLY\n')
+  child.emit('message','waiting')
+  assert.equal(count,1)
+  if(mode==='success'){child.emit('exit',0);await task}
+  else {if(mode==='abort')c.abort();await assert.rejects(task)}
+  assert.equal(stopped,1)
+ }
+})

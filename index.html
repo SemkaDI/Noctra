@@ -237,7 +237,14 @@ body.radio #tools>:is(#pick,#pathBtn,#compat,#rate,#share,#link),main:fullscreen
 <label><input name="network" value="funnel" type="radio"><span>По ссылке · Tailscale Funnel<small id="funnel"></small></span></label>
 <label><input name="network" value="fx" type="radio"><span>По ссылке · fxTunnel<small id="fx"></small></span></label>
 <div class="row"><a href="https://fxtun.ru/docs/install" target="_blank" rel="noopener noreferrer">Установка fxTunnel CLI ↗</a><button id="refreshNet" type="button">↻ Обновить список</button><a href="https://tailscale.com/download/windows" target="_blank" rel="noopener noreferrer">Скачать Tailscale</a></div>
-<a id="approve" hidden target="_blank" rel="noopener noreferrer">Разрешить Funnel в Tailscale ↗</a><small id="netError"></small></div><button class="primary">Войти в зал</button></form></dialog>
+<a id="approve" hidden target="_blank" rel="noopener noreferrer">Разрешить Funnel в Tailscale ↗</a><small id="netError" role="status"></small><button type="button" id="fxRetry" hidden>Войти в fxTunnel заново ↗</button></div><button class="primary">Войти в зал</button></form></dialog>
+<dialog id="fxConnect" aria-labelledby="fxTitle"><form method="dialog" style="max-width:370px">
+<strong id="fxTitle">Войти в fxTunnel?</strong>
+<p id="fxInfo" role="status"></p>
+<strong hidden id="fxDevice" style="font-size:26px;letter-spacing:3px;text-align:center;user-select:all"></strong>
+<a id="fxPage" hidden target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Открыть страницу входа ↗</a>
+<div class="row"><button id="fxNo" type="button">Нет</button><button type="button" class="primary grow" id="fxYes">Да, войти ↗</button></div>
+</form></dialog>
 <dialog id="shareFx"><form method="dialog"><strong>Приглашение · fxTunnel</strong>
 <small id="linkStatus"></small><input id="fxAddress" readonly aria-label="Гостевая ссылка">
 <small>Передай код отдельно, например голосом</small><strong id="inviteCode"></strong>
@@ -439,11 +446,12 @@ async function refreshNetworks(){
  for(const option of document.querySelectorAll('[name=network]')){
   option.checked=option.value===pick
   option.disabled=!!network&&option.value!==network
-  $(option.value).textContent=option.value==='fx'?(data.networks.fx?'Ссылка и отдельный код · до 12 ч. Видео и чат проходят через fxTunnel.':'Нужен fxTunnel CLI и вход через fxtunnel login'):option.value==='funnel'?(data.networks.funnel?'Друзьям нужен только браузер. У кого есть ссылка, тот может смотреть. При выходе туннель закроется.':'Установи Tailscale только на ПК ведущего'):data.networks[option.value]?'Адаптер найден · '+data.networks[option.value]:'Адаптер не найден'
+  $(option.value).textContent=option.value==='fx'?(data.networks.fx?'Ссылка и отдельный код · до 12 ч. Видео и чат проходят через fxTunnel.':'Установи fxTunnel. Если потребуется вход, поможем подключиться.'):option.value==='funnel'?(data.networks.funnel?'Друзьям нужен только браузер. У кого есть ссылка, тот может смотреть. При выходе туннель закроется.':'Установи Tailscale только на ПК ведущего'):data.networks[option.value]?'Адаптер найден · '+data.networks[option.value]:'Адаптер не найден'
  }
  $('netError').textContent=network?'Для смены сети перезапусти зал.':''
 }
 $('refreshNet').onclick=refreshNetworks
+$('net').onchange=()=>{$('fxRetry').hidden=true;$('netError').textContent=''}
 if(host){
  await refreshNetworks()
  $('checkUpdate').onclick=checkUpdate
@@ -464,6 +472,65 @@ $('guestCode').hidden=!guestFx
 if(!room)note('Открой действующую ссылку из окна сервера или попроси приглашение.')
 else{$('nick').value=localStorage.zalName||'';$('welcome').showModal()}
 $('welcome').oncancel=e=>e.preventDefault()
+function askFx(){
+ const dialog=$('fxConnect'),yes=$('fxYes'),no=$('fxNo'),page=$('fxPage'),code=$('fxDevice')
+ const cancel=new AbortController()
+ const clear=()=>{page.hidden=code.hidden=true;page.removeAttribute('href');code.textContent=''}
+ clear()
+ $('fxTitle').textContent='Войти в fxTunnel?'
+ $('fxInfo').textContent='Откроется сайт fxTunnel. Подтверди вход в браузере. Клиент запомнит аккаунт на этом ПК, а Noctra повторит подключение.'
+ yes.hidden=false
+ no.textContent='Нет'
+ return new Promise(resolve=>{
+  let success=false
+  dialog.onclose=()=>{cancel.abort();clear();resolve(success)}
+  no.onclick=()=>dialog.close()
+  yes.onclick=async()=>{
+   yes.hidden=true
+   no.textContent='Отмена'
+   $('fxTitle').textContent='Вход в fxTunnel'
+   $('fxInfo').textContent='Получаем код…'
+   const tab=window.open('about:blank','_blank')
+   if(tab){tab.opener=null;tab.document.body.textContent='Подключаемся к fxTunnel…'}
+   let opened=false
+   try{
+    const r=await fetch(api('fx-login'),{method:'POST',headers:{...headers,'X-Confirm':'login'},signal:cancel.signal})
+    if(!r.ok)throw Error()
+    let buffer=''
+    const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
+    while(true){
+     const {value,done}=await reader.read()
+     if(done||cancel.signal.aborted)break
+     buffer+=value
+     const lines=buffer.split('\n')
+     buffer=lines.pop()
+     for(const line of lines){
+      const data=JSON.parse(line)
+      if(data.success){success=true;dialog.close();return}
+      if(data.error){$('fxInfo').textContent=data.error;return}
+      if(data.url&&data.code){
+       page.href=data.url
+       code.textContent=data.code
+       code.hidden=page.hidden=false
+       $('fxInfo').textContent='Введи этот код на сайте fxTunnel. Не сообщай его другим. После подтверждения зал откроется автоматически.'
+       if(tab&&!tab.closed){tab.location.replace(data.url);opened=true}
+      }
+     }
+    }
+    throw Error()
+   }catch{
+    if(!cancel.signal.aborted)$('fxInfo').textContent='Не удалось начать вход. Проверь подключение и повтори попытку.'
+   }finally{
+    if(!opened&&tab&&!tab.closed)tab.close()
+    if(!success&&!cancel.signal.aborted){clear();no.textContent='Закрыть'}
+   }
+  }
+  dialog.showModal()
+  no.focus()
+ })
+}
+let manualFx=false
+$('fxRetry').onclick=()=>{manualFx=true;$('join').requestSubmit();manualFx=false}
 $('join').onsubmit=async e=>{
  e.preventDefault()
  const name=$('nick').value.trim()
@@ -478,6 +545,8 @@ $('join').onsubmit=async e=>{
   }catch{$('guestCode').hidden=false;$('guestPin').hidden=!guestFx;$('pinStatus').textContent='Нет связи с залом.';return}
  }
  if(host){
+  if($('join').querySelector('.primary').disabled)return
+  $('fxRetry').hidden=true
   network=document.querySelector('[name=network]:checked').value
   const btn=$('join').querySelector('.primary')
   btn.disabled=true
@@ -494,8 +563,20 @@ $('join').onsubmit=async e=>{
    }catch{}
   },700):null
   try{
-   const r=await fetch(api('network')+'&mode='+network,{method:'POST',headers})
-   if(!r.ok){$('netError').textContent=await r.text();return}
+   const connect=()=>fetch(api('network')+'&mode='+network,{method:'POST',headers})
+   const manual=manualFx&&network==='fx'
+   let r=manual?null:await connect()
+   if(manual||r.headers.get('X-Fx-Login')==='ask'){
+    $('netError').textContent=''
+    if(!await askFx()){
+     $('fxRetry').hidden=false
+     $('netError').textContent='Вход не выполнен. Можно выбрать другой способ подключения.'
+     return
+    }
+    $('netError').textContent='Вход подтверждён. Подключаю fxTunnel…'
+    r=await connect()
+   }
+   if(!r.ok){$('fxRetry').hidden=!r.headers.has('X-Fx-Login');$('netError').textContent=await r.text();return}
    ip=await r.text()
    $('invite').textContent='Ссылка · '+netName()
   }catch{$('netError').textContent='Проверь, запущен ли сервер.';return}

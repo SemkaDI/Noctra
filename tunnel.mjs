@@ -60,12 +60,14 @@ export function admit(mode='fx'){
 // Keep ownership of the foreground CLI even if the host process crashes.
 const file=fileURLToPath(import.meta.url)
 if(process.argv[1]===file&&process.argv[2]==='worker'&&process.send){
- const cli=spawn(fxPath,process.argv.slice(3),{windowsHide:true,cwd:path.dirname(fxPath),stdio:['ignore','pipe','pipe']})
+ const cli=spawn(fxPath,process.argv.slice(3),{windowsHide:true,cwd:path.dirname(fxPath),stdio:['pipe','pipe','pipe']})
  const stop=()=>{if(cli.exitCode===null&&!cli.killed)cli.kill()}
  process.once('disconnect',stop)
  process.once('exit',stop)
  cli.on('error',()=>process.exit(1))
- cli.on('exit',()=>process.exit(0))
+ cli.stdin.on('error',()=>{})
+ cli.stdin.end(process.argv[3]==='login'?'2\n':'')
+ cli.on('close',code=>{process.exitCode=code===0?0:1;if(process.connected)process.disconnect()})
  for(const pipe of [cli.stdout,cli.stderr])pipe.on('data',chunk=>{
   if(process.connected)process.send(chunk.toString(),err=>{if(err)stop()})
  })
@@ -75,6 +77,46 @@ function launchFx(args){
  worker.stop=()=>{if(worker.connected)worker.disconnect()}
  return worker
 }
+export function fxFailure(log){
+ if(/unknown (flag|command)|flag provided but not defined/i.test(log))return 'Обнови fxTunnel по ссылке установки и повтори вход.'
+ if(/too many tunnels|quota|limit exceeded|tunnel limit|maximum number|rate limit/i.test(log))return 'Достигнут лимит fxTunnel. Закрой лишние туннели или повтори позже.'
+ if(/no such host|timed? ?out|connection refused|network is unreachable|tls handshake|certificate|dial tcp/i.test(log))return 'Сервис fxTunnel недоступен. Проверь соединение и повтори попытку.'
+ if(/unauthenticated|not logged in|unauthorized|authentication (?:failed|required)|invalid (?:api )?token|token (?:expired|required|is invalid)|\b401\b|fxtunnel login/i.test(log))return 'fxTunnel просит войти в аккаунт.'
+ return 'fxTunnel не создал ссылку. Проверь подключение или войди заново.'
+}
+export function deviceInfo(log){
+ const text=log.replace(/\x1b\[[0-9;]*m/g,'')
+ const url=text.match(/(?:browser:|verification url:)\s*(https:\/\/[^\s]+)\s/i)?.[1]
+ const code=text.match(/(?:enter (?:the |this )?code|user code):\s*([A-Z0-9-]{4,24})\s/i)?.[1]
+ if(!url||!code||!/^https:\/\/fxtun\.(?:ru|dev)\/[^\s\\]*$/i.test(url))return
+ return {url,code}
+}
+export function loginFx(signal,notify,launch=launchFx,timeout=300000){
+ return new Promise((resolve,reject)=>{
+  const child=launch(['login'])
+  let log='',sent=false,ended=false
+  const stop=()=>finish('Вход отменён.')
+  const timer=setTimeout(()=>finish('Время входа истекло. Попробуй ещё раз.'),timeout)
+  function finish(msg){
+   if(ended)return
+   ended=true
+   clearTimeout(timer)
+   signal.removeEventListener('abort',stop)
+   child.stop()
+   if(msg)reject(Error(msg))
+   else resolve()
+  }
+  child.on('message',part=>{
+   log=(log+part).slice(-4096)
+   const info=deviceInfo(log)
+   if(!ended&&!sent&&info){sent=true;notify(info)}
+  })
+  child.once('error',()=>finish('Не удалось открыть fxTunnel.'))
+  child.once('exit',code=>finish(code===0?'':/denied|expired|cancel/i.test(log)?'Вход не подтверждён.':/no such host|dial tcp|timeout/i.test(log)?'Не удалось связаться с fxTunnel. Проверь интернет.':'Вход не завершён. Повтори попытку или обнови fxTunnel.'))
+  signal.addEventListener('abort',stop,{once:true})
+  if(signal.aborted)stop()
+ })
+}
 export async function startFx(handler,offline,launch=launchFx){
  const guest=guestServer(handler)
  await new Promise((ok,fail)=>{guest.once('error',fail);guest.listen(0,'127.0.0.1',ok)})
@@ -83,7 +125,7 @@ export async function startFx(handler,offline,launch=launchFx){
  let child
  return new Promise((resolve,reject)=>{
   let ready=false,ended=false,log=''
-  const timer=setTimeout(()=>end('Нет ответа fxTunnel. Проверь подключение и вход через fxtunnel login.'),30000)
+  const timer=setTimeout(()=>end('Нет ответа fxTunnel. Проверь интернет и повтори попытку.'),30000)
   function end(msg){
    if(ended)return
    ended=true
@@ -102,7 +144,7 @@ export async function startFx(handler,offline,launch=launchFx){
   try{
    child=launch(['http',String(guest.address().port),'--domain',domain,'--no-inspect','--max-lifetime','12h','--server','tunnel.fxtun.ru:443'])
    child.once('error',()=>end('Не удалось запустить fxTunnel CLI.'))
-   child.once('exit',()=>end('fxTunnel остановлен. Проверь версию CLI и выполни fxtunnel login.'))
+   child.once('exit',()=>end(fxFailure(log)))
    child.on('message',output)
   }catch{end('Не удалось запустить fxTunnel CLI.')}
  })
