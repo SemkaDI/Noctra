@@ -234,7 +234,8 @@ async function connectNetwork(choice,password){
 const key=()=>randomBytes(20).toString('hex')
 const host=process.env.HOST_KEY||key()
 let room=key()
-const html=fs.readFileSync(new URL('./index.html',import.meta.url))
+const appVersion=JSON.parse(fs.readFileSync(new URL('./package.json',import.meta.url),'utf8')).version
+const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').replace('{{VERSION}}',appVersion)
 const localTabs=new Set()
 const script=html.toString().match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/\r\n?/g,'\n')
 const hash=createHash('sha256').update(script).digest('base64')
