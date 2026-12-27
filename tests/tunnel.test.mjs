@@ -6,33 +6,33 @@ import {EventEmitter} from 'node:events'
 import {admit,startFx} from '../tunnel.mjs'
 
 test('Guest code, session binding, rate limit and rotation',()=>{
- const gate=admit()
+ const gate=admit('fx','секрет 🍿')
  const enter=(pin,room='a')=>{
   const res={setHeader(k,v){this.value=v},writeHead(s){this.status=s;return this},end(){}}
-  gate.enter({headers:{'x-room':room,'x-pin':pin}},res,'test','a')
+  gate.enter({headers:{'x-room':room,'x-pin':encodeURIComponent(pin)}},res,'test','a')
   return res
  }
- assert.equal(enter(gate.pin,'b').status,403)
- assert.equal(enter('00000000').status,403)
- const result=enter(gate.pin)
+ assert.equal(enter('секрет 🍿','b').status,403)
+ assert.equal(enter('00000000').status,401)
+ const result=enter('секрет 🍿')
  assert.equal(result.status,204)
  assert.match(result.value,/Secure; HttpOnly; SameSite=Strict/)
  const req={headers:{cookie:result.value.split(';')[0]}}
  assert.ok(gate.valid(req,'test'))
  assert.ok(!gate.valid(req,'other'))
  assert.ok(!admit().valid(req,'test'))
- for(let i=0;i<7;i++)assert.equal(enter('00000000').status,403)
- assert.equal(enter(gate.pin).status,429)
+ for(let i=0;i<7;i++)assert.equal(enter('00000000').status,401)
+ assert.equal(enter('секрет 🍿').status,429)
 })
 
 test('Funnel and Radmin use guest cookies, scoped to a single browser tab',()=>{
- for(const mode of ['funnel','radmin']){
+ for(const mode of ['fx','funnel','radmin']){
   const gate=admit(mode)
   const res={setHeader(k,v){this.value=v},writeHead(s){this.status=s;return this},end(){}}
-  assert.equal(gate.pin,undefined)
+  assert.equal(gate.protected,false)
   gate.enter({headers:{'x-room':'room'}},res,'viewer','room')
   assert.equal(res.status,204)
-  assert.equal(res.value.includes('Secure'),mode==='funnel')
+  assert.equal(res.value.includes('Secure'),mode!=='radmin')
   const req={headers:{cookie:res.value.split(';')[0]}}
   assert.ok(gate.valid(req,'viewer'))
   assert.ok(!gate.valid(req,'other'))

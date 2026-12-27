@@ -29,3 +29,11 @@ test('Idle expiry only removes stale connections',()=>{
  expire(list,idleMs+100)
  assert.deepEqual(gone,[0])
 })
+
+test('Public signal rows show quality, stale measurements and no session identifiers',()=>{
+ const now=Date.now()
+ const row=participants([12,110,210,405,5].map((ms,i)=>({guest:true,name:'A',person:String(i),ms,sample:now-(i===4?14000:0)})))
+ assert.deepEqual(row.map(x=>x.level),[4,3,2,1,0])
+ assert.equal(row[4].ms,null)
+ assert.ok(row.every(x=>!('person' in x)&&!('sample' in x)))
+})

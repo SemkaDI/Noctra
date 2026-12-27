@@ -6,7 +6,7 @@
 | playwright-core | Управление браузерами Chromium | [Playwright](https://github.com/microsoft/playwright) |
 | FFmpeg и ffprobe | Дорожки, субтитры, преобразование | [FFmpeg](https://ffmpeg.org/) |
 | .NET Framework | Окно управления и выбор файлов | [Microsoft](https://dotnet.microsoft.com/download/dotnet-framework) |
-| [fxTunnel CLI](https://fxtun.ru/docs/install) | Гостевой туннель с отдельным кодом NOCTRA | [Документация](https://fxtun.ru/docs/cli) |
+| [fxTunnel CLI](https://fxtun.ru/docs/install) | Гостевой туннель с необязательным паролем NOCTRA | [Документация](https://fxtun.ru/docs/cli) |
 | Radmin VPN | Подключение через виртуальную сеть | [Radmin VPN](https://www.radmin-vpn.com/) |
 | Tailscale | Публичная ссылка Funnel | [Tailscale](https://tailscale.com/download/windows) |
 

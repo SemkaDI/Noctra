@@ -74,3 +74,27 @@ export function deliver(key,res,create){
  res.on('drain',drain)
  res.once('close',()=>{res.off('drain',drain);job.detach(res)})
 }
+
+export async function sendPart(job,res,done){
+ if(job.busy)return done(409)
+ job.busy=true
+ const pipe=job.pipe
+ job.touch()
+ try{
+  const until=Date.now()+8500
+  while(!pipe.readableLength&&!pipe.destroyed&&!pipe.readableEnded&&Date.now()<until&&!res.destroyed)
+   {pipe.read(0);await new Promise(ok=>setTimeout(ok,25))}
+  if(res.destroyed)return
+  if(!pipe.readableLength){
+   if(pipe.readableEnded)return done(204)
+   pipe.destroy();return done(504)
+  }
+  if(job.next&&pipe.readableLength<384*1024)await new Promise(ok=>setTimeout(ok,240))
+  if(res.destroyed||pipe.destroyed)return done(502)
+  const bytes=pipe.read(Math.min(768*1024,pipe.readableLength))
+  if(!bytes||res.destroyed)return done(502)
+  job.next++
+  res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':bytes.length})
+  res.end(bytes)
+ }finally{job.busy=false}
+}

@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {PassThrough} from 'node:stream'
-import {deliver} from '../delivery.mjs'
+import {deliver,sendPart} from '../delivery.mjs'
 
 function sink(){
  const result=new PassThrough()
@@ -61,4 +61,21 @@ test('Backpressure on one output does not block a healthy viewer',async()=>{
  await done
  assert.deepEqual(fast.received,['a','b'])
  slow.destroy()
+})
+
+test('Tunnel delivers finite responses in order, rejects simultaneous reads and reports EOF',async()=>{
+ const pipe=new PassThrough({highWaterMark:768*1024})
+ const job={pipe,next:0,touch(){}}
+ const data=Buffer.alloc(830000,42),out=[]
+ data[800000]=77
+ const res={writeHead(status,headers){assert.equal(status,200);assert.ok(headers['Content-Length']<=768*1024)},end(chunk){out.push(chunk)}}
+ const read=()=>sendPart(job,res,status=>status)
+ const first=read()
+ assert.equal(await read(),409)
+ pipe.end(data)
+ await first
+ await read()
+ assert.deepEqual(Buffer.concat(out),data)
+ assert.equal(job.next,2)
+ assert.equal(await read(),204)
 })

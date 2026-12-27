@@ -107,7 +107,15 @@ main:fullscreen #full{font-size:19px}
 @media(max-height:400px){main:fullscreen #people{display:none}main:fullscreen #side{height:calc(100% - 110px)}main:fullscreen #controls{padding-bottom:6px;padding-top:12px}}
 </style>
 
-<style>.logo svg{vertical-align:-8px;margin-right:8px}#empty small{font-weight:650;font-size:clamp(11px,1.35vw,25px);letter-spacing:.42em;padding-left:.42em}#empty h1{font-size:clamp(19px,3.55vw,78px);margin:14px 0 10px;line-height:1.12}#empty p{max-width:100%}#empty>div:first-child{max-width:94%}#welcome .tagline{margin:-5px 0 0;color:#e3c8a4;font-size:14px;letter-spacing:.02em}@media(max-width:600px){header b.logo{font-size:13px;letter-spacing:1px;flex-shrink:0;min-width:max-content}header .logo svg{width:18px;height:18px;vertical-align:-4px;margin-right:3px}header{flex-wrap:wrap;height:auto;min-height:54px;padding:8px}#empty h1{margin:5px 0}#empty p{max-width:78%}}</style><header><b class="logo grow"><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f6d29c" d="M17 2a14 14 0 1 0 13 18A12 12 0 0 1 17 2Z"/><path fill="#ffeacb" d="M24 3l1.5 5.5L31 10l-5.5 1.5L24 17l-1.5-5.5L17 10l5.5-1.5Z"/></svg>NOCTRA</b><small id="transport" hidden></small><span id="status">Подключение…</span><button id="invite" hidden>Скопировать ссылку</button><button id="radioMode" hidden>♫ Радио</button><button id="queueButton">Очередь · 0</button><button id="appearance">Настройки</button><button id="toggle">Скрыть чат</button></header>
+<style>.logo svg{vertical-align:-8px;margin-right:8px}#empty small{font-weight:650;font-size:clamp(11px,1.35vw,25px);letter-spacing:.42em;padding-left:.42em}#empty h1{font-size:clamp(19px,3.55vw,78px);margin:14px 0 10px;line-height:1.12}#empty p{max-width:100%}#empty>div:first-child{max-width:94%}#welcome .tagline{margin:-5px 0 0;color:#e3c8a4;font-size:14px;letter-spacing:.02em}@media(max-width:600px){header b.logo{font-size:13px;letter-spacing:1px;flex-shrink:0;min-width:max-content}header .logo svg{width:18px;height:18px;vertical-align:-4px;margin-right:3px}header{flex-wrap:wrap;height:auto;min-height:54px;padding:8px}#empty h1{margin:5px 0}#empty p{max-width:78%}}</style><style>
+#people{max-height:105px;overflow:auto}
+.peerLine{display:flex;align-items:center;gap:7px;line-height:1.75;font-size:12px}
+.peerLine b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.peerLine small{font-variant-numeric:tabular-nums;font-size:11px}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:13px;vertical-align:baseline}
+.bars i{width:3px;border-radius:1px;background:currentColor}
+#passValue{width:100%;box-sizing:border-box}
+</style><header><b class="logo grow"><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f6d29c" d="M17 2a14 14 0 1 0 13 18A12 12 0 0 1 17 2Z"/><path fill="#ffeacb" d="M24 3l1.5 5.5L31 10l-5.5 1.5L24 17l-1.5-5.5L17 10l5.5-1.5Z"/></svg>NOCTRA</b><small id="transport" hidden></small><span id="status">Подключение…</span><button id="invite" hidden>Скопировать ссылку</button><button id="radioMode" hidden>♫ Радио</button><button id="queueButton">Очередь · 0</button><button id="appearance">Настройки</button><button id="toggle">Скрыть чат</button></header>
 <style>
 #caption{position:absolute;bottom:7%;left:5%;width:90%;z-index:3;pointer-events:none;white-space:pre-line;text-align:center;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000,-1px -1px 2px #000;font-weight:600;font-size:clamp(16px,2.1vw,52px);line-height:1.28}
 main:fullscreen:not(.idle) #caption{bottom:max(15%,106px)}
@@ -231,11 +239,13 @@ body.radio #tools>:is(#pick,#pathBtn,#compat,#rate,#share,#link),main:fullscreen
 </div>
 <button class="primary">Готово</button></form></dialog>
 <dialog id="welcome"><form id="join"><b class="logo"><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f6d29c" d="M17 2a14 14 0 1 0 13 18A12 12 0 0 1 17 2Z"/><path fill="#ffeacb" d="M24 3l1.5 5.5L31 10l-5.5 1.5L24 17l-1.5-5.5L17 10l5.5-1.5Z"/></svg>NOCTRA</b><p class="tagline">Different places. Same movie.</p><h2>Как тебя зовут?</h2><input id="nick" required maxlength="24" placeholder="Имя" autofocus>
-<div hidden id="guestCode"><input id="guestPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Код из 8 цифр"><small id="pinStatus">Попроси код у ведущего.</small></div>
+<div hidden id="guestCode"><input id="guestPin" type="password" maxlength="64" autocomplete="off" placeholder="Пароль зала"><small id="pinStatus">Попроси пароль у ведущего.</small></div>
 <div hidden id="net"><strong>Как подключатся друзья?</strong>
 <label><input name="network" value="radmin" type="radio"><span>Radmin VPN<small id="radmin"></small></span></label>
 <label><input name="network" value="funnel" type="radio"><span>По ссылке · Tailscale Funnel<small id="funnel"></small></span></label>
 <label><input name="network" value="fx" type="radio"><span>По ссылке · fxTunnel<small id="fx"></small></span></label>
+<label><input id="passOn" type="checkbox" autocomplete="off"><span>Пароль зала<small>Без пароля войти может любой со ссылкой</small></span></label>
+<input id="passValue" type="password" maxlength="64" autocomplete="new-password" hidden placeholder="Придумай пароль для друзей">
 <div class="row"><a href="https://fxtun.ru/docs/install" target="_blank" rel="noopener noreferrer">Установка fxTunnel CLI ↗</a><button id="refreshNet" type="button">↻ Обновить список</button><a href="https://tailscale.com/download/windows" target="_blank" rel="noopener noreferrer">Скачать Tailscale</a></div>
 <a id="approve" hidden target="_blank" rel="noopener noreferrer">Разрешить Funnel в Tailscale ↗</a><small id="netError" role="status"></small><button type="button" id="fxRetry" hidden>Войти в fxTunnel заново ↗</button></div><button class="primary">Войти в зал</button></form></dialog>
 <dialog id="fxConnect" aria-labelledby="fxTitle"><form method="dialog" style="max-width:370px">
@@ -247,7 +257,7 @@ body.radio #tools>:is(#pick,#pathBtn,#compat,#rate,#share,#link),main:fullscreen
 </form></dialog>
 <dialog id="shareFx"><form method="dialog"><strong>Приглашение · fxTunnel</strong>
 <small id="linkStatus"></small><input id="fxAddress" readonly aria-label="Гостевая ссылка">
-<small>Передай код отдельно, например голосом</small><strong id="inviteCode"></strong>
+<small id="inviteCode"></small>
 <small>После предупреждения fxTunnel другу нужно нажать «Продолжить». Если приглашение потерялось, открой ссылку повторно.</small>
 <button class="primary">Готово</button></form></dialog>
 <dialog id="web"><form id="webForm">
@@ -418,6 +428,7 @@ async function checkUpdate(){
  }catch(e){status.textContent=e.message}
  finally{$('checkUpdate').disabled=false}
 }
+let needPass=params.get('locked')==='1',protectedRoom=false
 const guestFx=!host&&(params.has('fx')||location.hostname.endsWith('.fxtun.ru'))
 const api=p=>'/'+p+'?id='+id
 const headers={'X-Zal':'1',...(host?{Authorization:host,'X-Noctra-Tab':id}:{})}
@@ -435,8 +446,10 @@ async function refreshNetworks(){
  const r=await fetch('/invite',{headers})
  if(!r.ok){room=null;return}
  const data=await r.json()
- room=data.room;ip=data.ip;network=data.mode
+ room=data.room;ip=data.ip;network=data.mode;protectedRoom=!!data.protected
  $('net').hidden=false
+ $('passOn').closest('label').hidden=!!network
+ if(network){$('passValue').hidden=true;$('passOn').checked=false}
  $('networkPrefs').hidden=false
  $('closeRadmin').checked=data.settings.radmin
  $('closeFunnel').checked=data.settings.funnel
@@ -446,7 +459,7 @@ async function refreshNetworks(){
  for(const option of document.querySelectorAll('[name=network]')){
   option.checked=option.value===pick
   option.disabled=!!network&&option.value!==network
-  $(option.value).textContent=option.value==='fx'?(data.networks.fx?'Ссылка и отдельный код · до 12 ч. Видео и чат проходят через fxTunnel.':'Установи fxTunnel. Если потребуется вход, поможем подключиться.'):option.value==='funnel'?(data.networks.funnel?'Друзьям нужен только браузер. У кого есть ссылка, тот может смотреть. При выходе туннель закроется.':'Установи Tailscale только на ПК ведущего'):data.networks[option.value]?'Адаптер найден · '+data.networks[option.value]:'Адаптер не найден'
+  $(option.value).textContent=option.value==='fx'?(data.networks.fx?'Гостевая ссылка · до 12 ч. Видео и чат проходят через fxTunnel.':'Установи fxTunnel. Если потребуется вход, поможем подключиться.'):option.value==='funnel'?(data.networks.funnel?'Друзьям нужен только браузер. У кого есть ссылка, тот может смотреть. При выходе туннель закроется.':'Установи Tailscale только на ПК ведущего'):data.networks[option.value]?'Адаптер найден · '+data.networks[option.value]:'Адаптер не найден'
  }
  $('netError').textContent=network?'Для смены сети перезапусти зал.':''
 }
@@ -468,7 +481,13 @@ if(host){
   }catch{$('saveStatus').textContent='Не удалось сохранить настройки сети. Проверь соединение и лимит.'}
  })
 }
-$('guestCode').hidden=!guestFx
+$('guestCode').hidden=!needPass||!!host
+$('passOn').checked=false
+$('passOn').onchange=()=>{
+ $('passValue').hidden=!$('passOn').checked
+ if($('passOn').checked)$('passValue').focus()
+ else $('passValue').value=''
+}
 if(!room)note('Открой действующую ссылку из окна сервера или попроси приглашение.')
 else{$('nick').value=localStorage.zalName||'';$('welcome').showModal()}
 $('welcome').oncancel=e=>e.preventDefault()
@@ -536,20 +555,28 @@ $('join').onsubmit=async e=>{
  const name=$('nick').value.trim()
  if(!name)return
  if(!host){
-  const pin=$('guestPin').value.trim()
-  if(guestFx&&!/^[0-9]{8}$/.test(pin)){$('pinStatus').textContent='Введи 8 цифр кода.';return}
+  const pin=needPass?$('guestPin').value:''
+  if(needPass&&!pin){$('pinStatus').textContent='Введи пароль зала.';return}
   try{
-   const r=await fetch(api('entry'),{method:'POST',headers:{'X-Room':room,'X-Pin':pin,'X-Noctra-Profile':await profileProof(),'X-Noctra-Name':encodeURIComponent(name)},redirect:'error'})
-   if(!r.ok){$('guestCode').hidden=false;$('guestPin').hidden=!guestFx;$('pinStatus').textContent=r.status===429?'Слишком много попыток. Подожди минуту.':r.status===503?'Зал заполнен. Попробуй позже.':guestFx?'Проверь код и ссылку.':'Попроси новую ссылку у ведущего.';return}
+   const r=await fetch(api('entry'),{method:'POST',headers:{'X-Room':room,'X-Pin':encodeURIComponent(pin),'X-Noctra-Profile':await profileProof(),'X-Noctra-Name':encodeURIComponent(name)},redirect:'error'})
+   if(!r.ok){
+    if(r.status===401)needPass=true
+    $('guestCode').hidden=false;$('guestPin').hidden=!needPass
+    $('pinStatus').textContent=r.status===429?'Слишком много попыток. Подожди минуту.':r.status===503?'Зал заполнен. Попробуй позже.':r.status===401?'Нужен правильный пароль зала.':'Попроси новую ссылку у ведущего.'
+    return
+   }
    $('guestPin').value=''
-  }catch{$('guestCode').hidden=false;$('guestPin').hidden=!guestFx;$('pinStatus').textContent='Нет связи с залом.';return}
+  }catch{$('guestCode').hidden=false;$('guestPin').hidden=!needPass;$('pinStatus').textContent='Нет связи с залом.';return}
  }
  if(host){
   if($('join').querySelector('.primary').disabled)return
   $('fxRetry').hidden=true
   network=document.querySelector('[name=network]:checked').value
   const btn=$('join').querySelector('.primary')
+  const password=$('passOn').checked?$('passValue').value:''
+  if($('passOn').checked&&!password.trim()){$('netError').textContent='Введи пароль или выключи его.';$('passValue').focus();return}
   btn.disabled=true
+  $('passOn').disabled=$('passValue').disabled=true
   $('approve').hidden=true
   $('netError').textContent=network==='fx'?'Подключаю fxTunnel…':network==='funnel'?'Проверяю Tailscale…':''
   const poll=network==='funnel'?setInterval(async()=>{
@@ -563,7 +590,7 @@ $('join').onsubmit=async e=>{
    }catch{}
   },700):null
   try{
-   const connect=()=>fetch(api('network')+'&mode='+network,{method:'POST',headers})
+   const connect=()=>fetch(api('network')+'&mode='+network,{method:'POST',headers:{...headers,'X-Pin':encodeURIComponent(password)},redirect:'error'})
    const manual=manualFx&&network==='fx'
    let r=manual?null:await connect()
    if(manual||r.headers.get('X-Fx-Login')==='ask'){
@@ -577,10 +604,10 @@ $('join').onsubmit=async e=>{
     r=await connect()
    }
    if(!r.ok){$('fxRetry').hidden=!r.headers.has('X-Fx-Login');$('netError').textContent=await r.text();return}
-   ip=await r.text()
+   ip=await r.text();protectedRoom=protectedRoom||!!password;$('passValue').value=''
    $('invite').textContent='Ссылка · '+netName()
   }catch{$('netError').textContent='Проверь, запущен ли сервер.';return}
-  finally{clearInterval(poll);btn.disabled=false}
+  finally{clearInterval(poll);btn.disabled=false;$('passOn').disabled=$('passValue').disabled=false}
  }
  localStorage.zalName=name;$('welcome').close()
  if(host){
@@ -595,7 +622,16 @@ $('join').onsubmit=async e=>{
  on('rtc',rtcMessage)
  on('offline',message=>{if(host){$('invite').disabled=true;note(message)}})
  on('warning',warning);on('unrecord',unrecord);on('queue',renderQueue);on('state',apply);on('record',record)
- on('people',a=>{$('count').textContent='В зале · '+a.length;$('people').textContent=a.map(x=>x.name+(x.admin?' ★':'')).join('  ·  ')})
+ on('people',list=>{
+  $('count').textContent='В зале · '+list.length
+  $('people').replaceChildren(...list.map(x=>{
+   const row=document.createElement('div'),name=document.createElement('b'),ms=document.createElement('small')
+   row.className='peerLine';name.textContent=x.name+(x.admin?' ★':'')
+   ms.textContent=x.ms===null?'Нет связи':x.ms===undefined?'Замер…':x.ms+' мс'
+   row.append(name,signalBars(x.level),ms)
+   return row
+  }))
+ })
  on('chat',message);on('history',a=>{if(a.length){pending.clear();$('msgs').replaceChildren();a.forEach(message)}})
  setInterval(measure,2500)
  window.addEventListener('pagehide',()=>{
@@ -622,7 +658,22 @@ function warning(msg){
  $('netTip').textContent=msg;$('netTip').hidden=false
  clearTimeout(tipTimer);tipTimer=setTimeout(()=>$('netTip').hidden=true,4800)
 }
+function signalBars(n){
+ const icon=document.createElement('span')
+ icon.className='bars'
+ icon.title=['Нет данных','Слабая связь','Средняя связь','Хорошая связь','Отличная связь'][n]
+ icon.setAttribute('aria-label',icon.title)
+ icon.setAttribute('role','img')
+ icon.style.color=['#989cac','#ff8276','#ffc166','#afd978','#5cdeae'][n]
+ for(let i=1;i<=4;i++){
+  const bar=document.createElement('i');bar.style.height=(i*3)+'px'
+  if(i>n)bar.style.opacity='.28'
+  icon.append(bar)
+ }
+ return icon
+}
 const probes=[]
+let missedSample=false
 async function measure(){
  if(measuring||es?.readyState!==1)return
  measuring=true
@@ -631,7 +682,7 @@ async function measure(){
    if(host||s.mode!=='file'||!b.length)return ''
    return '&rev='+s.rev+'&lo='+(base+b.start(b.length-1)).toFixed(2)+'&hi='+(base+b.end(b.length-1)).toFixed(2)
   }
-  const a=Date.now(),r=await fetch(api('time')+windowInfo(),{signal:AbortSignal.timeout(3200),cache:'no-store',priority:'high'})
+  const a=Date.now(),r=await fetch(api('time')+windowInfo()+(probes.length?'&rtt='+Math.min(30000,Math.max(0,ping))+'&missed='+Number(missedSample||probeFailures>0):''),{signal:AbortSignal.timeout(3200),cache:'no-store',priority:'high'})
   if(!r.ok)throw Error()
   const t=Number(await r.text()),b=Date.now()
   if(!Number.isFinite(t))throw Error()
@@ -644,10 +695,14 @@ async function measure(){
    badUntil=b+16000
    warning(loaded?'Возможна перегрузка канала · '+ping+' мс':ping>=220?'Высокий пинг · '+ping+' мс':'Нестабильное соединение')
   }
+  const jump=lastDelay?Math.abs(lastDelay-ping):0
+  missedSample=probeFailures>0
+  const level=missedSample||ping>=350||jump>=180?1:ping>=180||jump>=90?2:ping>=90||jump>=45?3:4
   probeFailures=0;lastDelay=ping
-  $('status').textContent='● В зале · '+ping+' мс'
+  $('status').replaceChildren(signalBars(level),' '+ping+' мс')
  }catch{
   probeFailures++;badUntil=Date.now()+18000
+  $('status').replaceChildren(signalBars(0),' Нет ответа')
   warning('Нет ответа от зала · '+probeFailures)
  }finally{measuring=false}
 }
@@ -684,10 +739,10 @@ function recover(){
  if(advancing){if(retries)note('');progressAt=now;retries=0;holdSince=0;$('retryStream').hidden=true}
  lastPosition=v.currentTime
  const stuck=now-progressAt
- const stalled=active&&(v.readyState<3||stuck>900)&&!advancing
+ const stalled=(active&&(v.readyState<3||stuck>900)||guestFx&&s.mode==='file'&&v.readyState<2)&&!advancing
  loading(stalled||v.readyState<1&&!v.error)
  if(retries>=4&&!$('retryStream').hidden)return loading(false)
- if(!active&&v.readyState>=1){progressAt=now;return}
+ if(!active&&v.readyState>=1&&(!guestFx||v.readyState>=2||s.mode!=='file')){progressAt=now;loading(false);return}
  if(advancing||now-lastRecovery<4000||stuck<Math.min(17000,5500+retries*2500))return
  if(retries>=4){
   loading(false);$('retryStream').hidden=false;return
@@ -729,17 +784,17 @@ $('invite').onclick=async()=>{
  if(network==='fx'){
   try{
    const data=await (await fetch('/invite',{headers})).json()
-   if(!data.pin||data.ip!==ip)throw Error()
-   const link=ip+'/#room='+room+'&fx=1'
+   if(data.ip!==ip)throw Error()
+   const link=ip+'/#room='+room+'&fx=1'+(data.protected?'&locked=1':'')
    $('fxAddress').value=link
-   $('inviteCode').textContent=data.pin
+   $('inviteCode').textContent=data.protected?'Передай пароль отдельно.':'Без пароля · вход по ссылке'
    $('shareFx').showModal()
-   try{await navigator.clipboard.writeText(link);$('linkStatus').textContent='Ссылка скопирована без кода.'}
+   try{await navigator.clipboard.writeText(link);$('linkStatus').textContent='Ссылка скопирована.'}
    catch{$('linkStatus').textContent='Скопируй гостевую ссылку';$('fxAddress').select()}
   }catch{note('Туннель недоступен. Проверь подключение.')}
   return
  }
- const url=(network==='funnel'?ip:'http://'+ip+':'+location.port)+'/#room='+room
+ const url=(network==='funnel'?ip:'http://'+ip+':'+location.port)+'/#room='+room+(protectedRoom?'&locked=1':'')
  try{await navigator.clipboard.writeText(url);note(network==='funnel'?'HTTPS-ссылка скопирована. Друзьям нужен только браузер.':'Ссылка скопирована. Отправь её друзьям в Radmin VPN.')}catch{prompt('Приглашение',url)}
 }
 const pending=new Map()
@@ -1274,6 +1329,14 @@ function attachFragments(url,type){
  const job=fileStream={controller,url:URL.createObjectURL(source)}
  const fallback=()=>{
   if(fileStream!==job)return
+  if(guestFx&&(s.rate||localRate)&&!s.radio&&retries<2){
+   closeFileStream()
+   retries++
+   progressAt=lastRecovery=Date.now()
+   const rev=s.rev
+   setTimeout(()=>{if(s.rev===rev&&!fileStream&&!useNative)refreshVideo(true)},650*retries)
+   return
+  }
   useNative=true;closeFileStream()
   seekStream(targetTime())
  }
@@ -1411,7 +1474,7 @@ function tick(force=false){
  if(!runNow&&!v.paused){ignorePipUntil=Date.now()+350;v.pause()}
  const ahead=bufferedAt(v.currentTime)
  const goal=host ? .25:buffers()
- if(!host&&s.playing&&!s.radio&&s.mode==='file'&&s.duration&&now-lastRecovery>5500&&now-loadStarted>3800){
+ if(!host&&retries<4&&s.playing&&!s.radio&&s.mode==='file'&&s.duration&&now-lastRecovery>5500&&now-loadStarted>3800){
   if((diff>2.8&&ahead<diff||now<badUntil&&ahead<.7&&diff>.55&&waitingSince&&now-waitingSince>800)&&(localRate||s.rate||s.bitrate)>.75){
    refreshVideo(true);return
   }
@@ -1433,7 +1496,7 @@ function tick(force=false){
    v.currentTime=target;lastJump=now
   }else if(s.convert&&(diff<0||ahead>diff+.4)&&seekCached(target)){
    return
-  }else if(s.convert&&drift>1.8&&runNow&&now-lastLoad>7200&&(diff<0||ahead<diff+.3)){
+  }else if(s.convert&&retries<4&&drift>1.8&&runNow&&now-lastLoad>7200&&(diff<0||ahead<diff+.3)){
    seekStream(target+Math.min(3,drift*.7));return
   }
  }
@@ -1712,9 +1775,26 @@ async function forward(peer,channel,d){
   }
  }
 }
+function fxParts(url,signal){
+ const key=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('')
+ let seq=0
+ return new Response(new ReadableStream({
+  async pull(controller){
+   const path=(seq?api('part'):url)+'&part='+key+'&seq='+seq
+   const response=await fetch(path,{signal,cache:'no-store',redirect:'error',priority:'low'})
+   if(response.status===204){controller.close();return}
+   if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/octet-stream'))throw Error('fxTunnel')
+   const data=await response.arrayBuffer()
+   if(!data.byteLength)throw Error('fxTunnel')
+   seq++
+   controller.enqueue(new Uint8Array(data))
+  }
+ }))
+}
 async function transport(url,signal){
  const http=()=>{
   if(direct.checked)transportLabel('HTTP')
+  if(guestFx&&s.mode==='file'&&(s.rate||localRate)&&!s.radio&&url.startsWith('/video?'))return fxParts(url,signal)
   return fetch(url,{signal,priority:'high',redirect:'error'})
  }
  if(host||!direct.checked||Date.now()<cooldown||!window.RTCPeerConnection||s.mode==='file'&&!s.rate)return http()

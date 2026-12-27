@@ -4,7 +4,8 @@ import {participants,fits,expire} from './presence.mjs'
 import {updater} from './update.mjs'
 const updates=updater(process.cwd(),process.env.LOCALAPPDATA||os.homedir())
 import {identify,working,selectEncoder,encodeStream} from './hardware.mjs'
-import {deliver} from './delivery.mjs'
+import {PassThrough} from 'node:stream'
+import {deliver,sendPart} from './delivery.mjs'
 import {installed,loginFx,startFx,admit,guestServer} from './tunnel.mjs'
 import {connect,watchExit,settings,saveSettings} from './connection.mjs'
 import {launch,site} from './cinema.mjs'
@@ -82,6 +83,19 @@ async function openMovie(input,compat,autoplay=false){
  change('file',path.basename(real),'',ext==='.webm'&&!convert?'video/webm':'video/mp4',{convert,duration,rate,bitrate,audios,subs,movieKey:key(),defaultAudio:Math.max(0,audios.findIndex(t=>t.preferred))},autoplay,identity)
  file=real
 }
+// Pull the same MP4 in finite HTTP responses for proxies that buffer a long response.
+function openParts(client,key,from,rate,audio){
+ client.parts?.pipe.destroy()
+ const pipe=new PassThrough({highWaterMark:768*1024})
+ const job=client.parts={key,pipe,rev:state.rev,next:0}
+ active.add(pipe)
+ const idle=setTimeout(()=>pipe.destroy(),30000)
+ job.touch=()=>idle.refresh()
+ pipe.once('close',()=>{clearTimeout(idle);active.delete(pipe)})
+ pipe.on('error',()=>{})
+ encode({method:'GET'},pipe,from,rate,audio)
+ return job
+}
 function encode(req,res,from,rate,audio){
  if(!Number.isFinite(from)||from<0||from>=state.duration)return res.writeHead(416).end()
  if(state.radio)return req.method==='HEAD'?res.writeHead(200,{'Content-Type':'audio/mpeg'}).end():encodeSound(res,from)
@@ -90,9 +104,11 @@ function encode(req,res,from,rate,audio){
  const encoderArgs=['-nostdin','-v','error',...inputOptions,...(rate?['-readrate','1.25','-readrate_initial_burst','3.2']:[]),'-ss',String(from),'-i',file,
  '-map','0:v:0','-map','0:a:'+audio+'?','-c:v','libx264','-preset','veryfast','-threads','3','-crf','20','-pix_fmt','yuv420p','-vf',filter,...budget,'-g','48',
  '-c:a','aac','-ac','2','-b:a',rate?'128k':'192k','-movflags','+empty_moov+default_base_moof+frag_keyframe','-frag_duration','300000','-f','mp4','pipe:1']
- res.writeHead(200,{'Content-Type':'video/mp4','Accept-Ranges':'none','X-Accel-Buffering':'no'})
- if(req.method==='HEAD')return res.end()
- res.flushHeaders()
+ if(res.writeHead){
+  res.writeHead(200,{'Content-Type':'video/mp4','Accept-Ranges':'none','X-Accel-Buffering':'no'})
+  if(req.method==='HEAD')return res.end()
+  res.flushHeaders()
+ }
  if(rate){
   const device=selectEncoder(settings().encoder)
   const key=[state.rev,from,rate,audio,device].join('/')
@@ -116,7 +132,7 @@ let funnel=null,approval='',progress=''
 function viewers(req,res){
  const pathname=req.url.split('?')[0]
  const allowed=req.method==='POST'?['/entry','/chat','/sync','/leave','/rtc']:
-  req.method==='GET'?['/','/favicon.ico','/events','/time','/video','/watch','/subtitles']:
+  req.method==='GET'?['/','/favicon.ico','/events','/time','/video','/part','/watch','/subtitles']:
   req.method==='HEAD'?['/video']:[]
  if(!allowed.includes(pathname)||req.headers['sec-fetch-site']==='cross-site'&&pathname!=='/'){
   res.writeHead(403);res.end();return
@@ -124,7 +140,7 @@ function viewers(req,res){
  delete req.headers.authorization
  return handler(req,res)
 }
-async function startFunnel(){
+async function startFunnel(password){
  if(!fs.existsSync(cli))throw Error('Установи Tailscale на ПК ведущего и войди в аккаунт.')
  let status
  try{
@@ -159,7 +175,7 @@ async function startFunnel(){
    const address='https://'+dns+':8443'
    if(log.includes(address)&&/available on the internet|funnel on/i.test(log)){
     clearTimeout(timer);approval='';progress='';ready=true
-    gate=admit('funnel');ip=address;remote=guest;mode='funnel';resolve()
+    gate=admit('funnel',password);ip=address;remote=guest;mode='funnel';resolve()
    }
   }
   child.stdout.on('data',output);child.stderr.on('data',output)
@@ -179,7 +195,7 @@ function networks(){
  }
  return result
 }
-async function connectNetwork(choice){
+async function connectNetwork(choice,password){
  if(mode===choice&&mode)return
  if(mode||connecting)throw Error('Сеть уже выбрана. Чтобы сменить её, перезапусти зал.')
  if(choice==='fx'){
@@ -192,13 +208,13 @@ async function connectNetwork(choice){
     broadcast('offline','fxTunnel отключился. Открой зал заново.')
    })
    if(result.child.exitCode!==null)throw Error('fxTunnel отключился.')
-   gate=admit();funnel=result.child;remote=result.guest;ip=result.address;mode='fx'
+   gate=admit('fx',password);funnel=result.child;remote=result.guest;ip=result.address;mode='fx'
    return
   }finally{connecting=false}
  }
  if(choice==='funnel'){
   connecting=true
-  try{return await startFunnel()}finally{connecting=false}
+  try{return await startFunnel(password)}finally{connecting=false}
  }
  const addr=choice==='radmin'&&networks().radmin
  if(!addr)throw Error('Запусти выбранную программу и обнови список сетей.')
@@ -210,7 +226,7 @@ async function connectNetwork(choice){
    candidate.listen(port,addr,resolve)
   })
   try{await watchExit('radmin')}catch{candidate.close();throw Error()}
-  gate=admit('radmin');remote=candidate;ip=addr;mode=choice
+  gate=admit('radmin',password);remote=candidate;ip=addr;mode=choice
   console.log(mode+' · '+ip)
  }catch{throw Error('Не удалось открыть порт в этой сети. Проверь подключение и другие запущенные окна зала.')}
  finally{connecting=false}
@@ -232,6 +248,7 @@ const send=(r,type,data)=>{
 }
 function broadcast(type,data){for(const r of clients.keys())send(r,type,data)}
 function roster(){broadcast('people',participants(clients.values()))}
+setInterval(()=>{if(clients.size)roster()},3000).unref()
 setInterval(()=>expire(clients,Date.now()),10000).unref()
 setInterval(()=>{for(const r of clients.keys())if(!r.writableNeedDrain)r.write(': ping\n\n')},12000).unref()
 // Only opaque movie identifiers and playback times are written to disk.
@@ -451,7 +468,7 @@ async function handler(req,res){
    localTabs.add(tab)
    if(localTabs.size>64)localTabs.delete(localTabs.values().next().value)
   }
-  return done(200,JSON.stringify({room,ip,mode,pin:gate?.pin,settings:settings(),networks:networks()}))
+  return done(200,JSON.stringify({room,ip,mode,protected:gate?.protected,settings:settings(),networks:networks()}))
  }
  const id=q.get('id')
  const guest=req.socket.server!==server
@@ -527,7 +544,10 @@ async function handler(req,res){
   return
  }
  if(p==='/network'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
-  try{await connectNetwork(q.get('mode'));return done(200,ip)}catch(e){
+  let password=''
+  try{password=decodeURIComponent(req.headers['x-pin']||'')}catch{return done(400,'Проверь пароль.')}
+  if(password.length>64||password&&!password.trim())return done(400,'Проверь пароль.')
+  try{await connectNetwork(q.get('mode'),password);return done(200,ip)}catch(e){
    if(q.get('mode')==='fx'&&installed()){
     if(e.message.startsWith('fxTunnel просит'))res.setHeader('X-Fx-Login','ask')
     else if(e.message.startsWith('fxTunnel не создал'))res.setHeader('X-Fx-Login','offer')
@@ -546,6 +566,7 @@ async function handler(req,res){
   clients.set(res,c)
   const owner=gate
   res.on('close',()=>{
+   c.parts?.pipe.destroy()
    const removed=clients.delete(res)
    if(removed&&guest)owner.release(id)
    if(guest&&c.offer){
@@ -561,6 +582,13 @@ async function handler(req,res){
   send(res,'state',state);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
  }
  if(p==='/time'){
+  if(current&&q.has('rtt')){
+   const c=current[1],ms=Number(q.get('rtt'))
+   if(Number.isInteger(ms)&&ms>=0&&ms<=30000&&(!c.sample||Date.now()-c.sample>900)){
+    c.jitter=Math.abs((c.ms??ms)-ms);c.ms=ms;c.sample=Date.now()
+    c.missed=q.get('missed')==='1'
+   }
+  }
   if(guest&&state.mode==='file'&&Number(q.get('rev'))===state.rev){
    const c=[...clients.values()].find(c=>c.guest&&c.id===id)
    if(c)c.window={rev:state.rev,at:Date.now(),lo:Number(q.get('lo')),hi:Number(q.get('hi'))}
@@ -596,6 +624,11 @@ async function handler(req,res){
   peer.streams.add(res)
   res.once('close',()=>peer.streams.delete(res))
  }
+ if(p==='/part'){
+  const job=current?.[1].parts
+  if(!guest||mode!=='fx'||!job||job.rev!==state.rev||job.key!==q.get('part')||String(job.next)!==q.get('seq'))return done(409)
+  return await sendPart(job,res,done)
+ }
  if(p==='/video'&&file&&Number(q.get('rev'))===state.rev){
   active.add(res);res.once('close',()=>active.delete(res))
   const remoteClient=guest||!!relay
@@ -603,6 +636,12 @@ async function handler(req,res){
   const rate=remoteClient&&!state.radio&&state.duration>0&&[.75,1.5,3,6].includes(limit)?Math.min(state.rate||6,limit):remoteClient?state.rate||0:0
   const track=Number(q.get('audio')??state.defaultAudio)
   if(!Number.isInteger(track)||track<0||track>=Math.max(1,state.audios.length))return done(400)
+  if(guest&&mode==='fx'&&rate&&q.has('part')&&!state.radio&&req.method==='GET'){
+   const from=Number(q.get('from')),key=q.get('part')
+   if(!/^[a-f0-9]{24}$/.test(key)||!Number.isFinite(from)||from<0||from>=state.duration)return done(400)
+   const job=openParts(current[1],key,from,rate,track)
+   return await sendPart(job,res,done)
+  }
   if(state.convert||rate||track!==state.defaultAudio)return encode(req,res,Number(q.get('from')||0),rate,track)
   const size=fs.statSync(file).size, range=req.headers.range
   let a=0,b=size-1

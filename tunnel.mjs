@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {fileURLToPath} from 'node:url'
 import {spawn,fork} from 'node:child_process'
-import {randomBytes,randomInt,createHash} from 'node:crypto'
+import {randomBytes,createHash,timingSafeEqual} from 'node:crypto'
 import path from 'node:path'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -14,8 +14,10 @@ export function guestServer(handler){
  server.maxConnections=100
  return server
 }
-export function admit(mode='fx'){
- const pin=mode==='fx'?String(randomInt(10000000,100000000)):undefined
+export function admit(mode='fx',password=''){
+ const salt=randomBytes(16)
+ const digest=value=>createHash('sha256').update(salt).update(value).digest()
+ const pin=password?digest(password):null
  const secure=mode!=='radmin'
  const prefix=secure?'__Host-noctra-':'noctra-'
  const sessions=new Map()
@@ -25,7 +27,11 @@ export function admit(mode='fx'){
   attempts=attempts.filter(t=>now-t<60000)
   if(req.headers['x-room']!==room)return res.writeHead(403).end()
   if(attempts.length>=8)return res.writeHead(429).end()
-  if(pin&&req.headers['x-pin']!==pin){attempts.push(now);return res.writeHead(403).end()}
+  if(pin){
+   let value=''
+   try{value=decodeURIComponent(req.headers['x-pin']||'')}catch{}
+   if(!timingSafeEqual(pin,digest(value))){attempts.push(now);return res.writeHead(401).end()}
+  }
   for(const [k,s] of sessions){
    if(s.until<=now)sessions.delete(k)
    else if(s.id===id)return res.writeHead(409).end()
@@ -55,7 +61,7 @@ export function admit(mode='fx'){
  function renew(id){
   for(const s of sessions.values())if(s.id===id)s.until=s.expires
  }
- return {pin,enter,session,valid:(req,id)=>!!session(req,id),release,renew}
+ return {protected:!!pin,enter,session,valid:(req,id)=>!!session(req,id),release,renew}
 }
 // Keep ownership of the foreground CLI even if the host process crashes.
 const file=fileURLToPath(import.meta.url)
