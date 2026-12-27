@@ -1,8 +1,8 @@
 {
   "name": "noctra",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
-  "description": "NOCTRA • совместный просмотр и радио для Windows",
+  "description": "NOCTRA • совместный просмотр и музыка для Windows",
   "engines": {
     "node": ">=22"
   },

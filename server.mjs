@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Semka
 // SPDX-License-Identifier: GPL-3.0-only
+import {mixOrder,restoreOrder,addTracks,parkedState,audioLink} from './music.mjs'
 import {participants,fits,expire} from './presence.mjs'
 import {updater} from './update.mjs'
 const updates=updater(process.cwd(),process.env.LOCALAPPDATA||os.homedir())
@@ -339,12 +340,13 @@ setInterval(()=>{
  }
 },4000).unref()
 const filmQueue=[],playlist=[]
-let upcoming=filmQueue,radioPicker=null
+let upcoming=filmQueue,radioPicker=null,unmixed=null
+const pausedModes=new Map()
 const isRadio=()=>upcoming===playlist
 const audioTypes={'.mp3':'audio/mpeg','.wav':'audio/wav','.flac':'audio/flac','.m4a':'audio/mp4','.ogg':'audio/ogg','.opus':'audio/ogg','.aac':'audio/aac','.wma':'audio/x-ms-wma','.aif':'audio/aiff','.aiff':'audio/aiff'}
-function audioItem(name){
+function audioItem(name,label){
  const real=localMedia(name,true)
- return {mode:'file',path:real,title:path.basename(real),uid:key()}
+ return {mode:'file',path:real,title:typeof label==='string'&&label.trim()?label.trim().slice(0,90):path.basename(real),uid:key()}
 }
 async function playAudio(item,signal){
  const real=localMedia(item.path,true),ext=path.extname(real).toLowerCase()
@@ -370,12 +372,13 @@ async function radioDialog(action,signal){
  return stdout.split(/\r?\n/).filter(Boolean)
 }
 function exportList(){
- return {format:'noctra-radio',version:1,tracks:playlist.map(t=>t.mode==='file'?{file:t.path}:{youtube:'https://youtu.be/'+t.src,title:t.title.slice('YouTube · '.length)})}
+ return {format:'noctra-radio',version:1,tracks:playlist.map(t=>t.mode==='file'?{file:t.path,title:t.title}:t.mode==='url'?{url:t.src,title:t.title}:{youtube:'https://youtu.be/'+t.src,title:t.title.slice('YouTube · '.length)})}
 }
 function importList(config){
  if(config?.format!=='noctra-radio'||config.version!==1||!Array.isArray(config.tracks)||!config.tracks.length||config.tracks.length>500)throw Error()
  return config.tracks.map(t=>{
-  if(t.file)return audioItem(t.file)
+  if(t.file)return audioItem(t.file,t.title)
+  if(t.url)return {...audioLink(parseLink({src:t.url,label:t.title})),uid:key()}
   const item=parseLink({src:t.youtube,label:t.title})
   if(item.mode!=='youtube')throw Error()
   return {...item,uid:key()}
@@ -386,8 +389,12 @@ function nextIndex(d){
  return isRadio()?upcoming.findIndex(item=>item.uid===state.trackId)+1:0
 }
 
-function publicQueue(){return upcoming.map(({uid,title})=>({uid,title}))}
-function publishQueue(){broadcast('queue',publicQueue())}
+function publicQueue(){return upcoming.map(({uid,title,mode})=>({uid,title,mode}))}
+function publishQueue(){
+ if(playlist.length<2)unmixed=null
+ broadcast('mix',isRadio()&&!!unmixed)
+ broadcast('queue',publicQueue())
+}
 function parseLink(d){
  if(typeof d.src!=='string'||d.src.length>8192)throw Error()
  const url=new URL(d.src)
@@ -416,7 +423,8 @@ async function advance(d){
  const job=busy=new AbortController()
  try{
   if(d.ended){remember(true);currentMovie=''}
-  if(isRadio())await playAudio(item,job.signal)
+  if(isRadio()&&item.mode==='url')change('url',item.title,item.src,'',{trackId:item.uid},true)
+  else if(isRadio())await playAudio(item,job.signal)
   else if(item.mode==='file')await openMovie(item.path,false,true)
   else change(item.mode,item.title,item.src,'',{},true)
   if(!isRadio()&&!job.signal.aborted){upcoming.splice(index,1);publishQueue()}
@@ -434,16 +442,35 @@ function startLead(t,seek){
   w?.rev===state.rev&&Date.now()-w.at<5000&&w.lo<=t+.04&&w.hi>t+.65)
  return warm?140:700
 }
-function change(mode,title='',src='',mime='',extra={},autoplay=false,identity=''){
- remember()
- currentMovie=identity||(mode==='url'?movieId(src):'')
- const resume=positions.get(currentMovie)||0
+function releaseMedia(){
  for(const item of captions.values())item.kill?.();captions.clear()
  for(const r of listeners)r.end()
  listeners.clear()
  for(const r of active)r.destroy()
  active.clear()
  file=null
+}
+function switchLibrary(music){
+ if(music===isRadio())return
+ const snapshot=parkedState(state)
+ remember()
+ if(snapshot)pausedModes.set(isRadio(),{snapshot,file,currentMovie})
+ else pausedModes.delete(isRadio())
+ releaseMedia()
+ upcoming=music?playlist:filmQueue
+ const saved=pausedModes.get(music)
+ pausedModes.delete(music)
+ file=saved?.file||null
+ currentMovie=saved?.currentMovie||''
+ state={...(saved?.snapshot||{mode:'empty',t:0}),playing:false,reset:true,radio:music,rev:state.rev+1,at:Date.now()}
+ broadcast('state',state)
+ publishQueue()
+}
+function change(mode,title='',src='',mime='',extra={},autoplay=false,identity=''){
+ remember()
+ currentMovie=identity||(mode==='url'&&!isRadio()?movieId(src):'')
+ const resume=positions.get(currentMovie)||0
+ releaseMedia()
  state={...extra,resume,radio:isRadio(),mode,title,src,mime,rev:state.rev+1,t:0,at:Date.now()+(autoplay?700:0),playing:autoplay&&!resume}
  broadcast('state',state)
 }
@@ -592,7 +619,7 @@ async function handler(req,res){
     setTimeout(()=>{if(state.rev===rev&&![...clients.values()].some(x=>x.admin&&x.id===id))change('empty')},8000)
    }
   })
-  send(res,'state',state);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
+  send(res,'state',state);send(res,'mix',isRadio()&&!!unmixed);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
  }
  if(p==='/time'){
   if(current&&q.has('rtt')){
@@ -715,11 +742,16 @@ async function handler(req,res){
   broadcast('state',state);remember()
  }else if(!admin)return done(403)
  else if(p==='/radio'){
-  if(busy)return done(409,'Дождись завершения выбора.')
-  radioPicker?.abort();radioPicker=null;upcoming=d.enabled?playlist:filmQueue
-  change('empty','','','',{reset:true})
-  publishQueue()
+  if(busy||radioPicker)return done(409,'Сначала закрой окно выбора.')
+  if(typeof d.enabled!=='boolean')return done(400)
+  switchLibrary(d.enabled)
   await site({action:'close'})
+ }
+ else if(p==='/shuffle'&&isRadio()){
+  if(busy||radioPicker||playlist.length<2||d.rev!==state.rev)return done(409,'Обнови плейлист и повтори.')
+  if(unmixed){restoreOrder(playlist,unmixed);unmixed=null}
+  else unmixed=mixOrder(playlist,state.trackId)
+  publishQueue()
  }
  else if(p==='/playlist'&&isRadio()){
   if(busy||radioPicker)return done(409,'Уже открыто окно выбора.')
@@ -734,15 +766,23 @@ async function handler(req,res){
    }
    if(d.action==='import'){
     const tracks=importList(d.config)
-    playlist.splice(0,playlist.length,...tracks)
+    unmixed=null;playlist.splice(0,playlist.length,...tracks)
     change('empty','','','',{reset:true});publishQueue()
     return done(200,'Загружено треков · '+tracks.length)
+   }
+   if(d.action==='path'){
+    if(playlist.length>=500)return done(400,'Максимум 500 треков.')
+    let track
+    try{track=audioItem(d.config.path,d.config.label)}catch{return done(400,'Укажи путь к аудиофайлу на этом ПК.')}
+    addTracks(playlist,[track],unmixed,state.trackId);publishQueue()
+    return done(200,'Трек добавлен.')
    }
    if(d.action==='add'){
     const names=await radioDialog('audio',job.signal)
     if(playlist.length+names.length>500)return done(400,'Максимум 500 треков.')
-    playlist.push(...names.map(audioItem));publishQueue()
-    return done()
+    if(!names.length)return done(204)
+    addTracks(playlist,names.map(name=>audioItem(name)),unmixed,state.trackId);publishQueue()
+    return done(200,'Добавлено треков · '+names.length)
    }
    return done(400,'Сначала добавь треки.')
   }catch{return done(400,'Проверь формат плейлиста и доступность файлов на ПК.')}
@@ -752,6 +792,7 @@ async function handler(req,res){
  else if(p==='/reset'){
   radioPicker?.abort();radioPicker=null; if(busy)busy.abort()
   busy=false
+  if(isRadio())unmixed=null
   upcoming.length=0
   publishQueue()
   change('empty','','','',{reset:true})
@@ -760,7 +801,7 @@ async function handler(req,res){
  else if(p==='/rate'&&state.mode==='file'&&!state.radio&&state.duration>0&&menuRates.includes(d.rate)){
   if(d.rate!==state.rate){
    for(const r of active)r.destroy()
-   state.rate=d.rate;state.rev++
+   delete state.reset;state.rate=d.rate;state.rev++
    broadcast('state',state)
   }
  }
@@ -795,8 +836,11 @@ async function handler(req,res){
     if(!name||job.signal.aborted)return done()
     item={mode:'file',path:name,title:path.basename(name)}
    }else item=parseLink(d)
-   if(isRadio()&&item.mode!=='youtube')return done(400,'Для радио вставь ссылку YouTube или выбери файл с ПК.')
-   upcoming.push({...item,uid:key()});publishQueue()
+   if(isRadio()){
+    try{audioLink(item)}catch{return done(400,'Вставь ссылку на YouTube или прямую HTTPS-ссылку на аудиофайл.')}
+    addTracks(playlist,[{...item,uid:key()}],unmixed,state.trackId)
+   }else upcoming.push({...item,uid:key()})
+   publishQueue()
   }catch{return done(400,'Проверь ссылку на ролик или выбранный файл.')}
   finally{if(busy===job)busy=false}
  }
@@ -804,6 +848,8 @@ async function handler(req,res){
   if(busy)return done(409,'Дождись открытия файла.')
   const i=upcoming.findIndex(x=>x.uid===d.uid)
   if(i<0)return done(409)
+  if(isRadio()&&unmixed&&d.action!=='remove')return done(409,'Выключи перемешивание для ручной сортировки.')
+  if(isRadio()&&unmixed&&d.action==='remove')unmixed=unmixed.filter(uid=>uid!==d.uid)
   if(d.action==='remove'){if(isRadio()&&upcoming[i].uid===state.trackId)change('empty');upcoming.splice(i,1)}
   else if(d.action==='up'&&i>0)upcoming.splice(i-1,0,...upcoming.splice(i,1))
   else if(d.action==='down'&&i+1<upcoming.length)upcoming.splice(i+1,0,...upcoming.splice(i,1))

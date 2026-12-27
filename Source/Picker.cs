@@ -53,12 +53,12 @@ class Picker {
    owner.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
    file.Title=owner.Text;file.Filter="Видео|*.mov;*.mp4;*.m4v;*.webm;*.mkv;*.avi;*.ts;*.m2ts;*.wmv";
    if(mode=="audio"){
-    file.Title=owner.Text="NOCTRA Radio — Добавить треки";
+    file.Title=owner.Text="NOCTRA Music — Добавить треки";
     file.Filter="Аудио|*.mp3;*.wav;*.flac;*.aac;*.m4a;*.ogg;*.opus;*.wma;*.aif;*.aiff";
     ((OpenFileDialog)file).Multiselect=true;
    }else if(mode=="save"){
-    file.Title=owner.Text="NOCTRA Radio — Сохранить плейлист";
-    file.FileName="Noctra Radio.json";file.Filter="Плейлист NOCTRA|*.json";file.DefaultExt="json";
+    file.Title=owner.Text="NOCTRA Music — Сохранить плейлист";
+    file.FileName="Noctra Music.json";file.Filter="Плейлист NOCTRA|*.json";file.DefaultExt="json";
    }
    owner.TopMost=true;owner.Show();
    release.Interval=2500;
