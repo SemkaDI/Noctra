@@ -478,7 +478,7 @@ function askFx(){
  const clear=()=>{page.hidden=code.hidden=true;page.removeAttribute('href');code.textContent=''}
  clear()
  $('fxTitle').textContent='Войти в fxTunnel?'
- $('fxInfo').textContent='Откроется сайт fxTunnel. Подтверди вход в браузере. Клиент запомнит аккаунт на этом ПК, а Noctra повторит подключение.'
+ $('fxInfo').textContent='Noctra запустит fxTunnel CLI. Скопируй код из окна поверх браузера и подтверди вход на сайте. Клиент запомнит аккаунт на этом ПК, а Noctra повторит подключение.'
  yes.hidden=false
  no.textContent='Нет'
  return new Promise(resolve=>{
@@ -512,7 +512,7 @@ function askFx(){
        page.href=data.url
        code.textContent=data.code
        code.hidden=page.hidden=false
-       $('fxInfo').textContent='Введи этот код на сайте fxTunnel. Не сообщай его другим. После подтверждения зал откроется автоматически.'
+       $('fxInfo').textContent='Вставь этот код на сайте fxTunnel и нажми Authorize CLI. Не сообщай его другим. После подтверждения зал откроется автоматически.'
        if(tab&&!tab.closed){tab.location.replace(data.url);opened=true}
       }
      }

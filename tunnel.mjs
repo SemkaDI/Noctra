@@ -74,7 +74,21 @@ if(process.argv[1]===file&&process.argv[2]==='worker'&&process.send){
 }
 function launchFx(args){
  const worker=fork(file,['worker',...args],{silent:true,windowsHide:true,execArgv:[]})
- worker.stop=()=>{if(worker.connected)worker.disconnect()}
+ let popup
+ worker.showCode=code=>{
+  if(process.platform!=='win32'||args[0]!=='login'||popup)return
+  // Only the short-lived user code goes to the window, never argv or the saved token.
+  try{
+   popup=spawn(path.join(path.dirname(file),'runtime','FxCode.exe'),[],{stdio:['pipe','ignore','ignore']})
+   popup.on('error',()=>{})
+   popup.stdin.on('error',()=>{})
+   popup.stdin.write(code+'\n')
+  }catch{} // The host dialog still shows the code.
+ }
+ worker.stop=()=>{
+  popup?.stdin?.end()
+  if(worker.connected)worker.disconnect()
+ }
  return worker
 }
 export function fxFailure(log){
@@ -109,7 +123,7 @@ export function loginFx(signal,notify,launch=launchFx,timeout=300000){
   child.on('message',part=>{
    log=(log+part).slice(-4096)
    const info=deviceInfo(log)
-   if(!ended&&!sent&&info){sent=true;notify(info)}
+   if(!ended&&!sent&&info){sent=true;child.showCode?.(info.code);notify(info)}
   })
   child.once('error',()=>finish('Не удалось открыть fxTunnel.'))
   child.once('exit',code=>finish(code===0?'':/denied|expired|cancel/i.test(log)?'Вход не подтверждён.':/no such host|dial tcp|timeout/i.test(log)?'Не удалось связаться с fxTunnel. Проверь интернет.':'Вход не завершён. Повтори попытку или обнови fxTunnel.'))

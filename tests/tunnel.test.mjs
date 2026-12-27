@@ -81,12 +81,15 @@ test('Browser authorization accepts fragmented output, stops on cancellation and
  for(const mode of ['success','abort','timeout']){
   const c=new AbortController(),child=new EventEmitter()
   let stopped=0,count=0
+  const shown=[]
+  child.showCode=value=>shown.push(value)
   child.stop=()=>stopped++
   const task=loginFx(c.signal,()=>count++,args=>{assert.deepEqual(args,['login']);return child},50)
   child.emit('message','Open this URL in your browser: https://fxtun.dev/dev')
   child.emit('message','ice\nand enter the code: TEST-ONLY\n')
   child.emit('message','waiting')
   assert.equal(count,1)
+  assert.deepEqual(shown,['TEST-ONLY'])
   if(mode==='success'){child.emit('exit',0);await task}
   else {if(mode==='abort')c.abort();await assert.rejects(task)}
   assert.equal(stopped,1)

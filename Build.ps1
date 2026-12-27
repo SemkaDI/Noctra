@@ -28,8 +28,8 @@ if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected X.Y.Z in package.jso
     "[assembly: System.Reflection.AssemblyFileVersion(""$version.0"")]"
     "[assembly: System.Reflection.AssemblyInformationalVersion(""$version"")]"
 ) | Set-Content runtime\Version.cs -Encoding ASCII
-foreach ($name in 'Noctra','Picker') {
-    $dest = if ($name -eq 'Picker') { 'runtime\Picker.exe' } else { 'Noctra.exe' }
+foreach ($name in 'Noctra','Picker','FxCode') {
+    $dest = if ($name -ne 'Noctra') { "runtime\$name.exe" } else { 'Noctra.exe' }
     & $compiler /nologo /target:winexe /codepage:65001 /optimize+ /win32icon:Source\Noctra.ico "/out:$dest" "Source\$name.cs" runtime\Version.cs
     if ($LASTEXITCODE) { throw "Compilation failed for $name" }
 }
