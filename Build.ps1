@@ -33,6 +33,8 @@ foreach ($name in 'Noctra','Picker') {
     & $compiler /nologo /target:winexe /codepage:65001 /optimize+ /win32icon:Source\Noctra.ico "/out:$dest" "Source\$name.cs" runtime\Version.cs
     if ($LASTEXITCODE) { throw "Compilation failed for $name" }
 }
+& $compiler /nologo /target:exe /codepage:65001 /optimize+ /reference:System.IO.Compression.dll /out:runtime\Unpack.exe Source\Unpack.cs runtime\Version.cs
+if ($LASTEXITCODE) {throw 'Compilation failed for Unpack'}
 $pkg = if (Test-Path runtime\node_modules\playwright-core\package.json) { 'runtime\node_modules\playwright-core\package.json' } else { 'node_modules\playwright-core\package.json' }
 if ((Get-Content -Raw $pkg | ConvertFrom-Json).version -ne (Get-Content -Raw package.json | ConvertFrom-Json).dependencies.'playwright-core') {
     throw 'Playwright Core version does not match package.json'

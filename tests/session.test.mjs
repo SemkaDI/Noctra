@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {participants,expire,idleMs,fits} from '../presence.mjs'
+import {admit} from '../tunnel.mjs'
+
+test('Same profile counts once across tabs, same names on different devices stay distinct',()=>{
+ const gate=admit('funnel')
+ function login(id,proof){
+  const res={setHeader(k,v){this.value=v},writeHead(s){this.status=s;return this},end(){}}
+  gate.enter({headers:{'x-room':'local','x-noctra-profile':proof}},res,id,'local')
+  if(res.status!==204)return res.status
+  const req={headers:{cookie:res.value.split(';')[0]}}
+  assert.ok(!gate.valid(req,'different'))
+  return {...gate.session(req,id),guest:true,name:'Иван'}
+ }
+ const a=login('a','1'.repeat(64)),b=login('b','1'.repeat(64)),c=login('c','2'.repeat(64))
+ assert.equal(login('a','2'.repeat(64)),409)
+ assert.equal(participants([a,b]).length,1)
+ assert.equal(participants([a,b,c]).length,2)
+ assert.equal(fits([a],b.person,1),true)
+ assert.equal(fits([a],c.person,1),false)
+ assert.equal(participants([a,b,{admin:true},{admin:true}]).length,2)
+})
+
+test('Idle expiry only removes stale connections',()=>{
+ const gone=[]
+ const list=new Map([0,1,2].map(n=>[{destroy(){gone.push(n)}},{last:n*30000}]))
+ expire(list,idleMs+100)
+ assert.deepEqual(gone,[0])
+})

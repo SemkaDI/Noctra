@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {fileURLToPath} from 'node:url'
 import {spawn,fork} from 'node:child_process'
-import {randomBytes,randomInt} from 'node:crypto'
+import {randomBytes,randomInt,createHash} from 'node:crypto'
 import path from 'node:path'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -20,18 +20,25 @@ export function admit(mode='fx'){
  const prefix=secure?'__Host-noctra-':'noctra-'
  const sessions=new Map()
  let attempts=[]
- function enter(req,res,id,room){
+ function enter(req,res,id,room,fits=()=>true){
   const now=Date.now()
   attempts=attempts.filter(t=>now-t<60000)
   if(req.headers['x-room']!==room)return res.writeHead(403).end()
   if(attempts.length>=8)return res.writeHead(429).end()
   if(pin&&req.headers['x-pin']!==pin){attempts.push(now);return res.writeHead(403).end()}
-  for(const [k,s] of sessions)if(s.until<=now||s.id===id)sessions.delete(k)
+  for(const [k,s] of sessions){
+   if(s.until<=now)sessions.delete(k)
+   else if(s.id===id)return res.writeHead(409).end()
+  }
+  // No roster identifier can be used as a credential. The proof never enters URLs or events.
+  const proof=req.headers['x-noctra-profile']
+  const person=createHash('sha256').update(room).update(/^[a-f0-9]{64}$/.test(proof)?proof:randomBytes(32)).digest('hex')
+  if(!fits(person))return res.writeHead(503).end()
   if(sessions.size>=64)return res.writeHead(429).end()
   let label
   try{label=decodeURIComponent(req.headers['x-noctra-name']||'').trim().slice(0,24)}catch{return res.writeHead(400).end()}
   const token=randomBytes(32).toString('hex')
-  sessions.set(token,{id,label,until:now+120000,expires:now+12*3600000})
+  sessions.set(token,{id,person,label,until:now+120000,expires:now+12*3600000})
   res.setHeader('Set-Cookie',prefix+id+'='+token+'; Path=/; '+(secure?'Secure; ':'')+'HttpOnly; SameSite=Strict; Max-Age=43200')
   res.writeHead(204).end()
  }
