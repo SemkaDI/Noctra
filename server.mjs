@@ -1,6 +1,8 @@
 // Copyright (C) 2026 Semka
 // SPDX-License-Identifier: GPL-3.0-only
-import {connect} from './connection.mjs'
+import {deliver} from './delivery.mjs'
+import {installed,startFx,admit,guestServer} from './tunnel.mjs'
+import {connect,watchExit,settings,saveSettings} from './connection.mjs'
 import {launch,site} from './cinema.mjs'
 import {spawn} from 'node:child_process'
 import http from 'node:http'
@@ -13,6 +15,19 @@ import {promisify} from 'node:util'
 import {execFile} from 'node:child_process'
 const run=promisify(execFile)
 const active=new Set()
+const bundled=name=>path.join(process.cwd(),'runtime',name+'.exe')
+const mediaTool=name=>fs.existsSync(bundled(name))?bundled(name):name+'.exe'
+const ffmpeg=mediaTool('ffmpeg'),ffprobe=mediaTool('ffprobe')
+const inputOptions=['-protocol_whitelist','file','-format_whitelist','mov,matroska,webm,avi,mpegts,asf,mp3,wav,flac,ogg,aac,aiff']
+const movieExt=/[.](mov|mp4|m4v|webm|mkv|avi|ts|m2ts|wmv)$/i
+function localMedia(name,audio=false){
+ const valid=p=>typeof p==='string'&&/^[a-z]:[\\/]/i.test(p)&&!/[\x00-\x1f:]/.test(p.slice(2))&&
+  (audio?Object.hasOwn(audioTypes,path.extname(p).toLowerCase()):movieExt.test(p))
+ if(!valid(name))throw Error('Проверь путь к файлу.')
+ const real=fs.realpathSync(name)
+ if(!valid(real)||!fs.statSync(real).isFile())throw Error('Проверь файл.')
+ return real
+}
 const picker=Buffer.from(`
 Add-Type -AssemblyName System.Windows.Forms
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -42,14 +57,11 @@ function trackList(streams,type){
 }
 async function openMovie(input,compat,autoplay=false){
  const signal=busy.signal
- const name=input.trim().replace(/^"|"$/g,'')
- if(!/^[a-z]:[\\/]/i.test(name)||!/[.](mov|mp4|m4v|webm|mkv|avi|ts|m2ts|wmv)$/i.test(name)||name.slice(2).includes(':'))throw Error()
- const real=fs.realpathSync(name)
- if(!fs.statSync(real).isFile())throw Error()
+ const real=localMedia(input.trim().replace(/^"|"$/g,''))
  const ext=path.extname(real).toLowerCase()
  let audios=[],subs=[];let convert=compat||!['.mov','.mp4','.m4v','.webm'].includes(ext),duration=0
  try{
-  const {stdout}=await run('ffprobe.exe',['-v','error','-protocol_whitelist','file','-show_entries','stream=codec_name,codec_type,pix_fmt,channels:stream_tags=language,title:stream_disposition=default:format=duration','-of','json',real],{timeout:18000,windowsHide:true,signal})
+  const {stdout}=await run(ffprobe,['-v','error',...inputOptions,'-show_entries','stream=codec_name,codec_type,pix_fmt,channels:stream_tags=language,title:stream_disposition=default:format=duration','-of','json',real],{timeout:18000,windowsHide:true,signal})
   const meta=JSON.parse(stdout),video=meta.streams.find(x=>x.codec_type==='video'),audio=meta.streams.find(x=>x.codec_type==='audio')
   if(!video)throw Error()
   audios=trackList(meta.streams,'audio')
@@ -60,7 +72,7 @@ async function openMovie(input,compat,autoplay=false){
  signal.throwIfAborted()
  if(convert&&!(duration>0&&Number.isFinite(duration)))throw Error()
  const bitrate=duration>0?fs.statSync(real).size*8/duration/1e6:0
- const rate=duration>0&&((mode==='funnel'&&(bitrate>6||convert))||(mode==='radmin'&&bitrate>8))?6:0
+ const rate=duration>0&&((['funnel','fx'].includes(mode)&&(bitrate>6||convert))||(mode==='radmin'&&bitrate>8))?6:0
  const stat=fs.statSync(real)
  const identity=movieId(real.toLowerCase()+'|'+stat.size+'|'+stat.mtimeMs)
  change('file',path.basename(real),'',ext==='.webm'&&!convert?'video/webm':'video/mp4',{convert,duration,rate,bitrate,audios,subs,movieKey:key(),defaultAudio:Math.max(0,audios.findIndex(t=>t.preferred))},autoplay,identity)
@@ -68,25 +80,41 @@ async function openMovie(input,compat,autoplay=false){
 }
 function encode(req,res,from,rate,audio){
  if(!Number.isFinite(from)||from<0||from>=state.duration)return res.writeHead(416).end()
- if(state.radio)return encodeSound(res,from)
+ if(state.radio)return req.method==='HEAD'?res.writeHead(200,{'Content-Type':'audio/mpeg'}).end():encodeSound(res,from)
  const filter=rate?'scale=w=min(iw\\,'+(rate===6?1920:rate===3?1280:rate===1.5?854:640)+'):h=min(ih\\,'+(rate===6?1080:rate===3?720:rate===1.5?480:360)+'):force_original_aspect_ratio=decrease:force_divisible_by=2':'pad=ceil(iw/2)*2:ceil(ih/2)*2'
  const budget=rate?['-maxrate',rate*1000+'k','-bufsize',rate*1500+'k','-fpsmax','30','-tune','zerolatency']:[]
- const proc=spawn('ffmpeg.exe',['-nostdin','-v','error','-protocol_whitelist','file',...(rate?['-readrate','1.25','-readrate_initial_burst','2.3']:[]),'-ss',String(from),'-i',file,
+ const startEncoder=()=>spawn(ffmpeg,['-nostdin','-v','error',...inputOptions,...(rate?['-readrate','1.25','-readrate_initial_burst','3.2']:[]),'-ss',String(from),'-i',file,
  '-map','0:v:0','-map','0:a:'+audio+'?','-c:v','libx264','-preset','veryfast','-threads','3','-crf','20','-pix_fmt','yuv420p','-vf',filter,...budget,'-g','48',
  '-c:a','aac','-ac','2','-b:a',rate?'128k':'192k','-movflags','+empty_moov+default_base_moof+frag_keyframe','-frag_duration','300000','-f','mp4','pipe:1'],{windowsHide:true,stdio:['ignore','pipe','inherit']})
+ res.writeHead(200,{'Content-Type':'video/mp4','Accept-Ranges':'none','X-Accel-Buffering':'no'})
+ if(req.method==='HEAD')return res.end()
+ res.flushHeaders()
+ if(rate){
+  const key=[state.rev,from,rate,audio].join('/')
+  return deliver(key,res,()=>{
+   const proc=startEncoder()
+   proc.on('error',err=>proc.stdout.destroy(err))
+   return {stream:paced(proc.stdout,(rate*1.45+.35)*125000),stop:()=>{
+    if(proc.exitCode===null&&!proc.killed)proc.kill()
+   }}
+  })
+ }
+ const proc=startEncoder()
  proc.on('error',()=>res.destroy())
  res.once('close',()=>proc.kill())
- res.writeHead(200,{'Content-Type':'video/mp4','Accept-Ranges':'none'})
- if(rate)pipeline(proc.stdout,source=>paced(source,(rate*1.45+.35)*125000),res).catch(()=>proc.kill())
- else proc.stdout.pipe(res)
+ proc.stdout.pipe(res)
 }
 
 let ip=null,mode=null,connecting=false,remote=null
 const cli=path.join(process.env.ProgramFiles||'C:\\Program Files','Tailscale','tailscale.exe')
+let gate=null
 let funnel=null,approval='',progress=''
 function viewers(req,res){
  const pathname=req.url.split('?')[0]
- if(!['/','/favicon.ico','/events','/time','/video','/watch','/subtitles','/chat','/sync'].includes(pathname)){
+ const allowed=req.method==='POST'?['/entry','/chat','/sync']:
+  req.method==='GET'?['/','/favicon.ico','/events','/time','/video','/watch','/subtitles']:
+  req.method==='HEAD'?['/video']:[]
+ if(!allowed.includes(pathname)||req.headers['sec-fetch-site']==='cross-site'&&pathname!=='/'){
   res.writeHead(403);res.end();return
  }
  delete req.headers.authorization
@@ -101,8 +129,7 @@ async function startFunnel(){
  if(status.BackendState!=='Running'){progress='';throw Error(status.BackendState==='NeedsLogin'?'Войди в Tailscale через значок в трее и повтори вход в зал.':'Tailscale ещё не подключился. Проверь интернет и повтори вход.')}
  const dns=status.Self?.DNSName?.replace(/\.$/,'')
  if(!dns||!/^[a-z0-9.-]+\.ts\.net$/i.test(dns))throw Error('Не найден адрес Tailscale. Проверь MagicDNS.')
- const guest=http.createServer(viewers)
- guest.requestTimeout=0
+ const guest=guestServer(viewers)
  await new Promise((ok,fail)=>{guest.once('error',fail);guest.listen(0,'127.0.0.1',ok)})
  const target='http://127.0.0.1:'+guest.address().port
  const child=spawn(cli,['funnel','--https=8443',target],{windowsHide:true,stdio:['ignore','pipe','pipe']})
@@ -116,7 +143,7 @@ async function startFunnel(){
    finished=true;clearTimeout(timer)
    guest.close();guest.closeAllConnections()
    if(!child.killed)child.kill()
-   if(funnel===child){funnel=null;approval='';progress='';ip=null;mode=null;remote=null}
+   if(funnel===child){if(ready)room=key();funnel=null;gate=null;approval='';progress='';ip=null;mode=null;remote=null}
    if(ready)broadcast('offline','Funnel отключился. Обнови страницу ведущего для повторного запуска.')
    else reject(Error(message))
   }
@@ -128,7 +155,7 @@ async function startFunnel(){
    const address='https://'+dns+':8443'
    if(log.includes(address)&&/available on the internet|funnel on/i.test(log)){
     clearTimeout(timer);approval='';progress='';ready=true
-    ip=address;remote=guest;mode='funnel';resolve()
+    gate=admit('funnel');ip=address;remote=guest;mode='funnel';resolve()
    }
   }
   child.stdout.on('data',output);child.stderr.on('data',output)
@@ -138,7 +165,7 @@ async function startFunnel(){
 }
 
 function networks(){
- const result={radmin:null,funnel:fs.existsSync(cli)}
+ const result={fx:installed(),radmin:null,funnel:fs.existsSync(cli)}
  for(const [name,addrs] of Object.entries(os.networkInterfaces())){
   for(const a of addrs){
    if(a.internal||a.family!=='IPv4')continue
@@ -151,6 +178,20 @@ function networks(){
 async function connectNetwork(choice){
  if(mode===choice&&mode)return
  if(mode||connecting)throw Error('Сеть уже выбрана. Чтобы сменить её, перезапусти зал.')
+ if(choice==='fx'){
+  if(!installed())throw Error('Установи fxTunnel CLI для Windows и выполни fxtunnel login.')
+  connecting=true
+  try{
+   const result=await startFx(viewers,child=>{
+    if(child!==funnel)return
+    room=key();gate=null;funnel=null;ip=null;mode=null;remote=null
+    broadcast('offline','fxTunnel отключился. Открой зал заново.')
+   })
+   if(result.child.exitCode!==null)throw Error('fxTunnel отключился.')
+   gate=admit();funnel=result.child;remote=result.guest;ip=result.address;mode='fx'
+   return
+  }finally{connecting=false}
+ }
  if(choice==='funnel'){
   connecting=true
   try{return await startFunnel()}finally{connecting=false}
@@ -159,26 +200,35 @@ async function connectNetwork(choice){
  if(!addr)throw Error('Запусти выбранную программу и обнови список сетей.')
  connecting=true
  try{
-  const candidate=http.createServer(handler)
-  candidate.requestTimeout=0
+  const candidate=guestServer(viewers)
   await new Promise((resolve,reject)=>{
    candidate.once('error',reject)
    candidate.listen(port,addr,resolve)
   })
-  remote=candidate;ip=addr;mode=choice
+  try{await watchExit('radmin')}catch{candidate.close();throw Error()}
+  gate=admit('radmin');remote=candidate;ip=addr;mode=choice
   console.log(mode+' · '+ip)
  }catch{throw Error('Не удалось открыть порт в этой сети. Проверь подключение и другие запущенные окна зала.')}
  finally{connecting=false}
 }
 const key=()=>randomBytes(20).toString('hex')
-const host=process.env.HOST_KEY||key(), room=key()
+const host=process.env.HOST_KEY||key()
+let room=key()
 const html=fs.readFileSync(new URL('./index.html',import.meta.url))
+const localTabs=new Set()
+const script=html.toString().match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/\r\n?/g,'\n')
+const hash=createHash('sha256').update(script).digest('base64')
+const policy="default-src 'none'; script-src 'sha256-"+hash+"'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; media-src 'self' blob: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 const clients=new Map(), listeners=new Set(), chat=[]
 let state={mode:'empty',rev:0}, file, busy=false, generation=0
-const send=(r,type,data)=>r.write('event: '+type+'\ndata: '+JSON.stringify(data)+'\n\n')
+const send=(r,type,data)=>{
+ if(r.destroyed||r.writableEnded)return
+ if(r.writableLength>512*1024){r.destroy();return}
+ r.write('event: '+type+'\ndata: '+JSON.stringify(data)+'\n\n')
+}
 function broadcast(type,data){for(const r of clients.keys())send(r,type,data)}
 function roster(){broadcast('people',[...clients.values()].map(({name,admin})=>({name,admin})))}
-setInterval(()=>{for(const r of clients.keys())r.write(': ping\n\n')},12000).unref()
+setInterval(()=>{for(const r of clients.keys())if(!r.writableNeedDrain)r.write(': ping\n\n')},12000).unref()
 // Only opaque movie identifiers and playback times are written to disk.
 const historyPath=path.join(process.env.NOCTRA_DATA||path.join(process.env.LOCALAPPDATA||os.homedir(),'Noctra'),'positions.json')
 const positions=new Map()
@@ -237,7 +287,7 @@ function sendLive(q,body){
  const head=Buffer.alloc(16)
  head.writeDoubleBE(Number(q.get('origin'))||Date.now(),8)
  head.writeUInt32BE(listener.gen,0);head.writeUInt32BE(body.length,4)
- listener.write(head);listener.write(body)
+ listener.cork();listener.write(head);listener.write(body);listener.uncork()
 }
 // Probe only directly connected Radmin participants. Ignore ICMP-blocked machines.
 setInterval(()=>{
@@ -264,14 +314,12 @@ let upcoming=filmQueue,radioPicker=null
 const isRadio=()=>upcoming===playlist
 const audioTypes={'.mp3':'audio/mpeg','.wav':'audio/wav','.flac':'audio/flac','.m4a':'audio/mp4','.ogg':'audio/ogg','.opus':'audio/ogg','.aac':'audio/aac','.wma':'audio/x-ms-wma','.aif':'audio/aiff','.aiff':'audio/aiff'}
 function audioItem(name){
- if(typeof name!=='string'||!/^[a-z]:[\\/]/i.test(name)||name.slice(2).includes(':')||/[\0\r\n]/.test(name)||!audioTypes[path.extname(name).toLowerCase()])throw Error()
- const real=fs.realpathSync(name)
- if(!fs.statSync(real).isFile()||!audioTypes[path.extname(real).toLowerCase()])throw Error()
+ const real=localMedia(name,true)
  return {mode:'file',path:real,title:path.basename(real),uid:key()}
 }
 async function playAudio(item,signal){
- const real=item.path,ext=path.extname(real).toLowerCase()
- const {stdout}=await run('ffprobe.exe',['-v','error','-protocol_whitelist','file','-select_streams','a:0','-show_entries','stream=codec_name:format=duration','-of','json',real],{timeout:15000,windowsHide:true,signal})
+ const real=localMedia(item.path,true),ext=path.extname(real).toLowerCase()
+ const {stdout}=await run(ffprobe,['-v','error',...inputOptions,'-select_streams','a:0','-show_entries','stream=codec_name:format=duration','-of','json',real],{timeout:15000,windowsHide:true,signal})
  signal.throwIfAborted()
  const meta=JSON.parse(stdout),duration=Number(meta.format.duration),codec=meta.streams[0]?.codec_name
  if(!codec||!Number.isFinite(duration)||duration<=0)throw Error()
@@ -280,7 +328,7 @@ async function playAudio(item,signal){
  file=real
 }
 function encodeSound(res,from){
- const proc=spawn('ffmpeg.exe',['-nostdin','-v','error','-protocol_whitelist','file','-ss',String(from),'-i',file,'-map','0:a:0','-vn','-ac','2','-c:a','libmp3lame','-b:a','256k','-f','mp3','pipe:1'],{windowsHide:true,stdio:['ignore','pipe','inherit']})
+ const proc=spawn(ffmpeg,['-nostdin','-v','error',...inputOptions,'-ss',String(from),'-i',file,'-map','0:a:0','-vn','-ac','2','-c:a','libmp3lame','-b:a','256k','-f','mp3','pipe:1'],{windowsHide:true,stdio:['ignore','pipe','inherit']})
  proc.on('error',()=>res.destroy())
  res.once('close',()=>proc.kill())
  res.writeHead(200,{'Content-Type':'audio/mpeg','Accept-Ranges':'none'})
@@ -312,6 +360,7 @@ function nextIndex(d){
 function publicQueue(){return upcoming.map(({uid,title})=>({uid,title}))}
 function publishQueue(){broadcast('queue',publicQueue())}
 function parseLink(d){
+ if(typeof d.src!=='string'||d.src.length>8192)throw Error()
  const url=new URL(d.src)
  if(url.protocol!=='https:'||url.username||url.password)throw Error()
  if(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be','www.youtu.be','www.youtube-nocookie.com','youtube-nocookie.com'].includes(url.hostname)){
@@ -341,6 +390,17 @@ async function advance(d){
  }finally{if(busy===job)busy=false}
 }
 
+// Short lead for a warm start. Give a new encoder a head start on cold seeks.
+// Reports can only select a bounded delay, never hold the whole room open.
+function startLead(t,seek){
+ if(!(state.rate||state.convert))return 0
+ const guests=[...clients.values()].filter(c=>c.guest)
+ if(!guests.length&&!state.convert)return 0
+ if(!seek)return 140
+ const warm=guests.length&&guests.every(({window:w})=>
+  w?.rev===state.rev&&Date.now()-w.at<5000&&w.lo<=t+.04&&w.hi>t+.65)
+ return warm?140:700
+}
 function change(mode,title='',src='',mime='',extra={},autoplay=false,identity=''){
  remember()
  currentMovie=identity||(mode==='url'?movieId(src):'')
@@ -355,12 +415,21 @@ function change(mode,title='',src='',mime='',extra={},autoplay=false,identity=''
  broadcast('state',state)
 }
 async function handler(req,res){
- const url=new URL(req.url,'http://local'), q=url.searchParams,p=url.pathname
+ let url
+ try{url=new URL(req.url,'http://local')}catch{return res.writeHead(400).end()}
+ const q=url.searchParams,p=url.pathname
  const done=(code=200,s='')=>{res.writeHead(code);res.end(s)}
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Referrer-Policy','no-referrer')
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('X-Frame-Options','DENY')
+ res.setHeader('Cross-Origin-Resource-Policy','same-origin')
+ if(req.socket.server===server){
+  const local='127.0.0.1:'+port
+  if(req.headers.host!==local&&req.headers.host!=='localhost:'+port)return done(403)
+  if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)return done(403)
+  if(p!=='/'&&req.headers['sec-fetch-site']==='cross-site')return done(403)
+ }
  try{
  if(p==='/tv'&&req.socket.server===server&&req.socket.localAddress==='127.0.0.1'){
   res.setHeader('Content-Type','text/html; charset=utf-8')
@@ -368,22 +437,71 @@ async function handler(req,res){
   return res.end(fs.readFileSync(new URL('./tv.html',import.meta.url)))
  }
  if(p==='/favicon.ico'){res.setHeader('Content-Type','image/x-icon');return res.end(fs.readFileSync(new URL('./Source/Noctra.ico',import.meta.url)))}
- if(p==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(html)}
+ if(p==='/'){res.setHeader('Content-Security-Policy',policy);res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(html)}
  const admin=req.socket.server===server&&req.socket.localAddress==='127.0.0.1'&&req.headers.authorization===host
  if(p==='/progress'&&admin)return done(200,JSON.stringify({approval,progress}))
- if(p==='/invite'&&admin)return done(200,JSON.stringify({room,ip,mode,networks:networks()}))
- if(q.get('k')!==room)return done(403)
+ if(p==='/invite'&&admin){
+  const tab=req.headers['x-noctra-tab']
+  if(tab&&/^[a-zA-Z0-9-]{16,80}$/.test(tab)){
+   localTabs.add(tab)
+   if(localTabs.size>64)localTabs.delete(localTabs.values().next().value)
+  }
+  return done(200,JSON.stringify({room,ip,mode,pin:gate?.pin,settings:settings(),networks:networks()}))
+ }
  const id=q.get('id')
+ const guest=req.socket.server!==server
+ if(guest){
+  if(req.socket.server!==remote||!id||!/^[a-zA-Z0-9-]{1,80}$/.test(id))return done(403)
+  if(!gate)return done(403)
+  if(p==='/entry'){
+   if([...clients.values()].filter(c=>c.guest).length>=settings().limit)return done(503)
+   return gate.enter(req,res,id,room)
+  }
+  const session=gate.session(req,id)
+  if(!session)return done(403)
+  if(p==='/events')req.viewerName=session.label
+  const viewers=[...clients.values()].filter(c=>c.guest)
+  const member=viewers.find(c=>c.id===id)
+  if(p==='/events'){
+   if(member||viewers.length>=settings().limit||[...clients.values()].some(c=>c.id===id))return done(429)
+   gate.renew(id)
+  }else{
+   if(!member)return done(403)
+   if(req.method==='POST'){
+    if(!['/chat','/sync'].includes(p))return done(403)
+    const now=Date.now()
+    member.posts=(member.posts||[]).filter(t=>now-t<2000)
+    if(member.posts.length>=10)return done(429)
+    member.posts.push(now)
+   }
+   if(['/watch','/video','/subtitles'].includes(p)){
+    member.starts=(member.starts||[]).filter(t=>Date.now()-t<10000)
+    if(member.starts.length>=16||member.streams.size>=3)return done(429)
+    member.starts.push(Date.now())
+    member.streams.add(res)
+    res.once('close',()=>member.streams.delete(res))
+   }
+  }
+ }else if(!localTabs.has(id)||req.method==='POST'&&!admin)return done(403)
+ if(p==='/settings'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
+  saveSettings(q)
+  return done()
+ }
  if(p==='/network'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
   try{await connectNetwork(q.get('mode'));return done(200,ip)}catch(e){return done(409,e.message)}
  }
  if(p==='/events'){
+  if(!guest&&[...clients.values()].some(c=>!c.guest&&c.id===id))return done(429)
   req.socket.setNoDelay(true);res.setHeader('Content-Encoding','identity')
   res.writeHead(200,{'Content-Type':'text/event-stream','X-Accel-Buffering':'no'})
-  const c={id,name:(q.get('name')||'Гость').slice(0,24),admin:false}
+  const c={guest,streams:new Set(),id,name:((guest?req.viewerName:q.get('name'))||'Гость').slice(0,24),admin:false}
   clients.set(res,c)
+  const owner=gate
   res.on('close',()=>{
-   clients.delete(res);roster()
+   clients.delete(res)
+   if(guest)owner.release(id)
+   for(const stream of c.streams)stream.destroy()
+   roster()
    if(c.admin&&state.mode==='live'&&state.src===id){
     const rev=state.rev
     setTimeout(()=>{if(state.rev===rev&&![...clients.values()].some(x=>x.admin&&x.id===id))change('empty')},8000)
@@ -391,12 +509,23 @@ async function handler(req,res){
   })
   send(res,'state',state);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
  }
- if(p==='/time')return done(200,String(Date.now()))
+ if(p==='/time'){
+  if(guest&&state.mode==='file'&&Number(q.get('rev'))===state.rev){
+   const c=[...clients.values()].find(c=>c.guest&&c.id===id)
+   if(c)c.window={rev:state.rev,at:Date.now(),lo:Number(q.get('lo')),hi:Number(q.get('hi'))}
+  }
+  return done(200,String(Date.now()))
+ }
  if(p==='/subtitles'&&file&&q.get('movie')===state.movieKey){
   const n=Number(q.get('track'))
   if(!state.subs.some(t=>t.index===n))return done(404)
   if(!captions.has(n)){
-   const job=run('ffmpeg.exe',['-nostdin','-v','error','-protocol_whitelist','file','-i',file,'-map','0:s:'+n,'-f','webvtt','pipe:1'],{windowsHide:true,maxBuffer:16000000,timeout:180000})
+   if(captions.size>=4){
+    const cached=[...captions].find(([,item])=>!item.kill)
+    if(!cached)return done(429,'Субтитры загружаются. Повтори через несколько секунд.')
+    captions.delete(cached[0])
+   }
+   const job=run(ffmpeg,['-nostdin','-v','error',...inputOptions,'-i',file,'-map','0:s:'+n,'-f','webvtt','pipe:1'],{windowsHide:true,maxBuffer:16000000,timeout:180000})
    const item={job,kill:()=>job.child.kill()}
    captions.set(n,item)
    job.then(()=>{item.kill=null},()=>{if(captions.get(n)===item)captions.delete(n)})
@@ -419,7 +548,7 @@ async function handler(req,res){
   let a=0,b=size-1
   if(range){
    const m=/^bytes=(\d*)-(\d*)$/.exec(range)
-   if(!m)return done(416)
+   if(!m||(!m[1]&&!m[2]))return done(416)
    a=m[1]?+m[1]:Math.max(0,size-Number(m[2]))
    if(m[1]&&m[2])b=Math.min(b,+m[2])
    if(a>b||!Number.isSafeInteger(a))return done(416)
@@ -436,20 +565,26 @@ async function handler(req,res){
  }
  if(p==='/watch'&&state.mode==='live')return watchLive(req,res,id,q)
  if(req.method!=='POST'||req.headers['x-zal']!=='1')return done(403)
+ const maxBody=guest?8192:p==='/chunk'?16000000:p==='/playlist'?2100000:65536
+ if(Number(req.headers['content-length'])>maxBody)return done(413)
  let chunks=[],length=0
- for await(const buf of req){length+=buf.length;if(length>16000000)return done(413);chunks.push(buf)}
- const body=Buffer.concat(chunks)
+ for await(const buf of req){length+=buf.length;if(length>maxBody)return done(413);chunks.push(buf)}
+ const body=chunks.length===1?chunks[0]:Buffer.concat(chunks,length)
  if(p==='/chunk'&&admin){
   if(state.mode==='live'&&state.src===id)sendLive(q,body)
   return done()
  }
- const d=JSON.parse(body.toString()), c=[...clients.values()].find(x=>x.id===id)
+ const d=JSON.parse(body.toString()), c=[...clients.values()].find(x=>x.id===id&&x.guest===guest)
+ if(!d||typeof d!=='object'||Array.isArray(d))return done(400)
  if(!c)return done(409,'Нет соединения')
  if(p==='/chat'){
   const msg={mid:typeof d.mid==='string'?d.mid.slice(0,120):null,name:c.name,text:String(d.text).trim().slice(0,500)}
   if(msg.text){chat.push(msg);if(chat.length>80)chat.shift();broadcast('chat',msg)}
  }else if(p==='/sync'&&['file','url'].includes(state.mode)&&d.rev===state.rev&&Number.isFinite(d.t)){
-  Object.assign(state,{resume:0,playing:!!d.playing,t:Math.max(0,d.t),at:Date.now()+(d.playing&&(state.rate||state.convert)&&(!state.playing||d.seek)?950:0)});remember();broadcast('state',state)
+  const t=Math.min(state.duration||864000,Math.max(0,d.t))
+  const lead=d.playing&&(!state.playing||d.seek)?startLead(t,d.seek):0
+  Object.assign(state,{resume:0,playing:!!d.playing,t,at:Date.now()+lead})
+  broadcast('state',state);remember()
  }else if(!admin)return done(403)
  else if(p==='/radio'){
   if(busy)return done(409,'Дождись завершения выбора.')
@@ -569,9 +704,10 @@ async function handler(req,res){
  done()
  }catch(e){if(!res.headersSent)done(400);else res.destroy()}
 }
-process.on('exit',()=>funnel?.kill())
+function closeTunnel(){if(funnel?.stop)funnel.stop();else funnel?.kill()}
+process.on('exit',closeTunnel)
 const server=http.createServer(handler)
-server.requestTimeout=0
+server.requestTimeout=30000
 const port=Number(process.env.PORT||8787)
 
 let opening=false
@@ -583,8 +719,8 @@ async function showWindow(choice='auto'){
  try{await launch(link,choice);console.log('!opened')}catch{console.log('!browser')}
  finally{opening=false}
 }
-function stop(){for(const item of captions.values())item.kill?.();funnel?.kill();for(const r of active)r.destroy();process.exit()}
-server.listen(port,process.env.BIND||'127.0.0.1',()=>{
+function stop(){for(const item of captions.values())item.kill?.();closeTunnel();for(const r of active)r.destroy();process.exit()}
+server.listen(port,'127.0.0.1',()=>{
  if(process.env.ZAL_GUI==='1'){
   process.stdin.setEncoding('utf8')
   let buf=''

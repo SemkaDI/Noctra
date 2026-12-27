@@ -1,0 +1,76 @@
+// Copyright (C) 2026 Semka
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Only identical, simultaneous requests share an encoder. Every HTTP response
+// still has its own TCP flow control. Keep the initial MP4 header for late joins.
+const joining=new Map()
+const joinMs=650
+const prefixLimit=384*1024
+const backlogLimit=3*1024*1024
+
+function waitForCapacity(job){
+ if(!job.outputs.size||[...job.outputs].some(r=>!r.writableNeedDrain))return
+ return new Promise(resolve=>{job.wake=resolve})
+}
+
+async function distribute(job,stream){
+ try{
+  for await(const chunk of stream){
+   if(!job.outputs.size)break
+   if(job.prefix){
+    job.bytes+=chunk.length
+    if(job.bytes<=prefixLimit)job.prefix.push(chunk)
+    else job.seal()
+   }
+   for(const out of job.outputs){
+    if(out.writableLength>backlogLimit&&job.outputs.size>1){
+     job.detach(out)
+     out.destroy()
+    }else out.write(chunk)
+   }
+   const blocked=waitForCapacity(job)
+   if(blocked)await blocked
+  }
+  for(const out of job.outputs)out.end()
+ }catch{
+  for(const out of job.outputs)out.destroy()
+ }finally{
+  job.seal()
+  job.outputs.clear()
+  job.stop()
+ }
+}
+
+export function deliver(key,res,create){
+ let job=joining.get(key)
+ if(!job){
+  const {stream,stop}=create()
+  const timer=setTimeout(()=>job.seal(),joinMs)
+  timer.unref()
+  let stopped=false
+  job={
+   outputs:new Set(),bytes:0,prefix:[],wake:null,
+   seal(){
+    clearTimeout(timer)
+    this.prefix=null
+    if(joining.get(key)===this)joining.delete(key)
+   },
+   stop(){if(!stopped){stopped=true;stop()}},
+   detach(out){
+    if(!this.outputs.delete(out))return
+    if(!this.outputs.size){this.seal();this.stop()}
+    this.wake?.();this.wake=null
+   }
+  }
+  joining.set(key,job)
+  job.outputs.add(res)
+  void distribute(job,stream)
+ }else{
+  for(const part of job.prefix)res.write(part)
+  job.outputs.add(res)
+  job.wake?.();job.wake=null
+ }
+ const drain=()=>{job.wake?.();job.wake=null}
+ res.on('drain',drain)
+ res.once('close',()=>{res.off('drain',drain);job.detach(res)})
+}

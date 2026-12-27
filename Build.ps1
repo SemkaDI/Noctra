@@ -18,7 +18,7 @@ foreach ($name in 'node.exe','ffmpeg.exe','ffprobe.exe') {
     }
 }
 if (!(Test-Path runtime\node_modules\playwright-core\package.json) -and !(Test-Path node_modules\playwright-core\package.json)) {
-    & npm.cmd install --ignore-scripts
+    & npm.cmd ci --ignore-scripts
     if ($LASTEXITCODE) {throw 'Failed to install playwright-core'}
 }
 $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
@@ -32,6 +32,10 @@ foreach ($name in 'Noctra','Picker') {
     $dest = if ($name -eq 'Picker') { 'runtime\Picker.exe' } else { 'Noctra.exe' }
     & $compiler /nologo /target:winexe /codepage:65001 /optimize+ /win32icon:Source\Noctra.ico "/out:$dest" "Source\$name.cs" runtime\Version.cs
     if ($LASTEXITCODE) { throw "Compilation failed for $name" }
+}
+$pkg = if (Test-Path runtime\node_modules\playwright-core\package.json) { 'runtime\node_modules\playwright-core\package.json' } else { 'node_modules\playwright-core\package.json' }
+if ((Get-Content -Raw $pkg | ConvertFrom-Json).version -ne (Get-Content -Raw package.json | ConvertFrom-Json).dependencies.'playwright-core') {
+    throw 'Playwright Core version does not match package.json'
 }
 & .\runtime\node.exe --check server.mjs
 if ($LASTEXITCODE) {throw 'server.mjs syntax error'}

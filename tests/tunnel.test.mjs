@@ -1,0 +1,68 @@
+// Copyright (C) 2026 Semka
+// SPDX-License-Identifier: GPL-3.0-only
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {EventEmitter} from 'node:events'
+import {admit,startFx} from '../tunnel.mjs'
+
+test('Guest code, session binding, rate limit and rotation',()=>{
+ const gate=admit()
+ const enter=(pin,room='a')=>{
+  const res={setHeader(k,v){this.value=v},writeHead(s){this.status=s;return this},end(){}}
+  gate.enter({headers:{'x-room':room,'x-pin':pin}},res,'test','a')
+  return res
+ }
+ assert.equal(enter(gate.pin,'b').status,403)
+ assert.equal(enter('00000000').status,403)
+ const result=enter(gate.pin)
+ assert.equal(result.status,204)
+ assert.match(result.value,/Secure; HttpOnly; SameSite=Strict/)
+ const req={headers:{cookie:result.value.split(';')[0]}}
+ assert.ok(gate.valid(req,'test'))
+ assert.ok(!gate.valid(req,'other'))
+ assert.ok(!admit().valid(req,'test'))
+ for(let i=0;i<7;i++)assert.equal(enter('00000000').status,403)
+ assert.equal(enter(gate.pin).status,429)
+})
+
+test('Funnel and Radmin use guest cookies, scoped to a single browser tab',()=>{
+ for(const mode of ['funnel','radmin']){
+  const gate=admit(mode)
+  const res={setHeader(k,v){this.value=v},writeHead(s){this.status=s;return this},end(){}}
+  assert.equal(gate.pin,undefined)
+  gate.enter({headers:{'x-room':'room'}},res,'viewer','room')
+  assert.equal(res.status,204)
+  assert.equal(res.value.includes('Secure'),mode==='funnel')
+  const req={headers:{cookie:res.value.split(';')[0]}}
+  assert.ok(gate.valid(req,'viewer'))
+  assert.ok(!gate.valid(req,'other'))
+  gate.renew('viewer')
+  gate.release('viewer')
+  assert.ok(gate.valid(req,'viewer'))
+  assert.ok(!admit(mode).valid(req,'viewer'))
+ }
+})
+
+test('Only accept expected HTTPS address, release loopback listener on exit',async()=>{
+ const child=new EventEmitter()
+ let closed=false
+ child.stop=()=>{}
+ const launch=args=>{
+  assert.equal(args[0],'http')
+  assert.ok(args.includes('--no-inspect'))
+  assert.ok(!args.includes('--insecure'))
+  const name=args[args.indexOf('--domain')+1]
+  queueMicrotask(()=>{
+   child.emit('message','https://other.invalid\n')
+   child.emit('message','HTTPS: https://'+name)
+   child.emit('message','.fxtun.ru\n')
+  })
+  return child
+ }
+ const {guest,address}=await startFx((req,res)=>res.end(),()=>{closed=true},launch)
+ assert.equal(guest.address().address,'127.0.0.1')
+ assert.match(address,/^https:\/\/noctra-[a-f0-9]{20}\.fxtun\.ru$/)
+ child.emit('exit',0)
+ assert.ok(closed)
+ assert.ok(!guest.listening)
+})

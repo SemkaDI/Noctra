@@ -84,8 +84,8 @@ class Noctra : Form {
   if(text=="!exit"&&!error){Fail("Сервер остановлен. Проверь распаковку архива и перезапусти приложение.");return;}
   if(!text.StartsWith("!state "))return;
   string[] parts=text.Split(' ');string m=parts[1];open.Enabled=true;
-  state.Text=m=="ready"?"Зал готов":m=="waiting"?"Подключаю Tailscale…":m=="funnel"?"В эфире   /   Funnel":"В эфире   /   Radmin VPN";
-  hint.Text=m=="ready"?(opened?"Выбери сеть в браузере.":"Выбери браузер и нажми «Открыть зал»."):m=="waiting"?"Если потребуется разрешение, подтверди его в браузере.":m=="funnel"?"Скопируй ссылку в браузере. Закрытие этого окна отключит Tailscale на ПК.":"Друзья могут войти по ссылке из браузера через общую сеть Radmin VPN.";
+  state.Text=m=="ready"?"Зал готов":m=="waiting"?"Подключаю сеть…":m=="fx"?"В эфире   /   fxTunnel":m=="funnel"?"В эфире   /   Funnel":"В эфире   /   Radmin VPN";
+  hint.Text=m=="ready"?(opened?"Выбери сеть в браузере.":"Выбери браузер и нажми «Открыть зал»."):m=="waiting"?"Если потребуется разрешение, подтверди его в браузере.":m=="fx"?"Скопируй приглашение. Передай код входа отдельно.":m=="funnel"?"Скопируй ссылку в браузере. При выходе туннель закроется.":"Друзья могут войти по ссылке из браузера через общую сеть Radmin VPN.";
   count.Text=(m=="ready"||m=="waiting")?"":"Участников в зале  ·  "+parts[2];
  }
  void Notify(string msg){try{if(!stopped)BeginInvoke(new Action(()=>UpdateState(msg)));}catch{}}
@@ -95,7 +95,7 @@ class Noctra : Form {
 
    if(!File.Exists(node)||!File.Exists(Path.Combine(root,"server.mjs"))){Fail("Распакуй архив целиком. В папке приложения не найдены файлы запуска.");return;}
    var p=new ProcessStartInfo(node,"server.mjs"){WorkingDirectory=root,CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8};
-   var env=p.EnvironmentVariables;env["PATH"]=rt+";"+env["PATH"];env["ZAL_GUI"]="1";env["OPEN_ZAL"]="0";env["PORT"]="8787";env["BIND"]="127.0.0.1";env.Remove("HOST_KEY");
+   var env=p.EnvironmentVariables;env["PATH"]=rt+";"+env["PATH"];env["ZAL_GUI"]="1";env["OPEN_ZAL"]="0";env["PORT"]="8787";env["BIND"]="127.0.0.1";env.Remove("HOST_KEY");env.Remove("NODE_OPTIONS");env.Remove("NODE_PATH");
    server=new Process{StartInfo=p,EnableRaisingEvents=true};
    server.OutputDataReceived+=(o,e)=>{if(e.Data!=null)Notify(e.Data);};
    server.ErrorDataReceived+=(o,e)=>{};

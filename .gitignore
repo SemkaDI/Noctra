@@ -62,3 +62,19 @@ playwright-report/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local tooling, session captures and backups
+.npmrc
+*.session
+*.dmp
+*.bak
+*.p7b
+*.webm.part
+*.trace
+*.tsbuildinfo
+*.cache
+*.db
+*.config.local
+*.yaml.local
+fxtunnel.yaml
+fxtunnel.yml
