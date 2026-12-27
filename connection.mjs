@@ -18,16 +18,16 @@ import os from 'node:os'
 const prefs=path.join(process.env.NOCTRA_DATA||path.join(process.env.LOCALAPPDATA||os.homedir(),'Noctra'),'network.json')
 function read(){
  try{
-  const {limit,funnel,radmin,encoder}=JSON.parse(fs.readFileSync(prefs,'utf8'))
-  return {encoder:['auto','nvenc','amf','qsv'].includes(encoder)?encoder:'cpu',limit:Number.isInteger(limit)&&limit>=1&&limit<=12?limit:6,funnel:funnel===true,radmin:radmin===true}
- }catch{return {limit:6,funnel:false,radmin:false}}
+  const {limit,funnel,radmin,encoder,fx}=JSON.parse(fs.readFileSync(prefs,'utf8'))
+  return {fx:fx!==false,encoder:['auto','nvenc','amf','qsv'].includes(encoder)?encoder:'cpu',limit:Number.isInteger(limit)&&limit>=1&&limit<=12?limit:6,funnel:funnel===true,radmin:radmin===true}
+ }catch{return {limit:6,fx:true,funnel:false,radmin:false,encoder:'cpu'}}
 }
 let current=read()
 export const settings=()=>current
 export function saveSettings(q){
  const limit=Number(q.get('limit'))
  if(!Number.isInteger(limit)||limit<1||limit>12)throw Error('limit')
- const value={limit,encoder:['auto','nvenc','amf','qsv'].includes(q.get('encoder'))?q.get('encoder'):'cpu',funnel:q.get('funnel')==='true',radmin:q.get('radmin')==='true'}
+ const value={limit,fx:q.has('fx')?q.get('fx')!=='false':current.fx,encoder:['auto','nvenc','amf','qsv'].includes(q.get('encoder'))?q.get('encoder'):'cpu',funnel:q.get('funnel')==='true',radmin:q.get('radmin')==='true'}
  fs.mkdirSync(path.dirname(prefs),{recursive:true})
  fs.writeFileSync(prefs+'.tmp',JSON.stringify(value))
  fs.renameSync(prefs+'.tmp',prefs)

@@ -26,7 +26,7 @@ class Noctra : Form {
   try{Directory.CreateDirectory(Path.GetDirectoryName(preference));File.WriteAllText(preference,chosen);}catch{}
   hint.Text="Открываю окно просмотра…"; Send("open "+chosen);
  }
- bool stopped,error;
+ bool stopped,error,confirmFx;
  Label TextAt(string t,int x,int y,int w,int h,float sz,Color c,bool bold){
   var l=new Label{Text=t,Location=new Point(x,y),Size=new Size(w,h),Font=new Font("Segoe UI",sz,bold?FontStyle.Bold:FontStyle.Regular),ForeColor=c,BackColor=Color.Transparent,TextAlign=ContentAlignment.MiddleLeft};
   Controls.Add(l);return l;
@@ -66,7 +66,14 @@ class Noctra : Form {
   var help=ActionAt("Инструкция",18,322,112,bg,dim,(o,e)=>Process.Start(Path.Combine(root,"README.txt")));
   help.Font=new Font("Segoe UI",9);
   TextAt("created by semka with AI",213,330,226,28,9,dim,false).TextAlign=ContentAlignment.MiddleRight;
-  Shown+=(o,e)=>Start(); FormClosing+=(o,e)=>Stop();
+  Shown+=(o,e)=>Start();
+  FormClosing+=(o,e)=>{
+   if(confirmFx&&!stopped&&e.CloseReason==CloseReason.UserClosing&&server!=null&&!server.HasExited){
+    var answer=MessageBox.Show(this,"Завершить сеанс и закрыть fxTunnel?\n\nЕсли выбрать «Нет», зал и туннель продолжат работать.","NOCTRA · fxTunnel",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
+    if(answer!=DialogResult.Yes){e.Cancel=true;return;}
+   }
+   Stop();
+  };
  }
  void Send(string cmd){try{if(server!=null&&!server.HasExited){server.StandardInput.WriteLine(cmd);server.StandardInput.Flush();}}catch{}}
  void Stop(){
@@ -84,8 +91,9 @@ class Noctra : Form {
   if(text=="!exit"&&!error){Fail("Сервер остановлен. Проверь распаковку архива и перезапусти приложение.");return;}
   if(!text.StartsWith("!state "))return;
   string[] parts=text.Split(' ');string m=parts[1];open.Enabled=true;
+  confirmFx=m=="fx"&&parts.Length>3&&parts[3]=="ask";
   state.Text=m=="ready"?"Зал готов":m=="waiting"?"Подключаю сеть…":m=="fx"?"В эфире   /   fxTunnel":m=="funnel"?"В эфире   /   Funnel":"В эфире   /   Radmin VPN";
-  hint.Text=m=="ready"?(opened?"Выбери сеть в браузере.":"Выбери браузер и нажми «Открыть зал»."):m=="waiting"?"Если потребуется разрешение, подтверди его в браузере.":m=="fx"?"Скопируй приглашение. Передай код входа отдельно.":m=="funnel"?"Скопируй ссылку в браузере. При выходе туннель закроется.":"Друзья могут войти по ссылке из браузера через общую сеть Radmin VPN.";
+  hint.Text=m=="ready"?(opened?"Выбери сеть в браузере.":"Выбери браузер и нажми «Открыть зал»."):m=="waiting"?"Если потребуется разрешение, подтверди его в браузере.":m=="fx"?"Скопируй приглашение. Если задан пароль, передай его отдельно.":m=="funnel"?"Скопируй ссылку в браузере. При выходе туннель закроется.":"Друзья могут войти по ссылке из браузера через общую сеть Radmin VPN.";
   count.Text=(m=="ready"||m=="waiting")?"":"Участников в зале  ·  "+parts[2];
  }
  void Notify(string msg){try{if(!stopped)BeginInvoke(new Action(()=>UpdateState(msg)));}catch{}}

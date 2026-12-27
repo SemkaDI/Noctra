@@ -37,3 +37,25 @@ test('Public signal rows show quality, stale measurements and no session identif
  assert.equal(row[4].ms,null)
  assert.ok(row.every(x=>!('person' in x)&&!('sample' in x)))
 })
+
+test('fxTunnel exits automatically by default and preserves explicit preference across restarts',async t=>{
+ const {mkdtemp,writeFile,rm}=await import('node:fs/promises')
+ const {tmpdir}=await import('node:os')
+ const {join}=await import('node:path')
+ const home=await mkdtemp(join(tmpdir(),'noctra-prefs-'))
+ const previous=process.env.NOCTRA_DATA
+ t.after(async()=>{
+  if(previous===undefined)delete process.env.NOCTRA_DATA
+  else process.env.NOCTRA_DATA=previous
+  await rm(home,{recursive:true,force:true})
+ })
+ process.env.NOCTRA_DATA=home
+ await writeFile(join(home,'network.json'),JSON.stringify({limit:4,encoder:'auto',radmin:true}))
+ const config=await import('../connection.mjs?before')
+ assert.equal(config.settings().fx,true)
+ config.saveSettings(new URLSearchParams({limit:4,encoder:'auto',radmin:true,fx:false}))
+ const saved=await import('../connection.mjs?after')
+ assert.deepEqual(saved.settings(),{limit:4,encoder:'auto',radmin:true,fx:false,funnel:false})
+ saved.saveSettings(new URLSearchParams({limit:6,fx:true}))
+ assert.equal(saved.settings().fx,true)
+})

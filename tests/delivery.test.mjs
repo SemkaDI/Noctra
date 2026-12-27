@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {PassThrough} from 'node:stream'
-import {deliver,sendPart} from '../delivery.mjs'
+import {deliver,sendPart,menuRates,adaptiveRates,frameSize,viewerRate} from '../delivery.mjs'
 
 function sink(){
  const result=new PassThrough()
@@ -78,4 +78,30 @@ test('Tunnel delivers finite responses in order, rejects simultaneous reads and 
  assert.deepEqual(Buffer.concat(out),data)
  assert.equal(job.next,2)
  assert.equal(await read(),204)
+})
+
+test('Movie and tab quality share presets, with lower adaptive steps and a per-viewer ceiling',()=>{
+ assert.deepEqual(menuRates,[3,6,8,15,0])
+ assert.deepEqual(adaptiveRates,[.75,1.5,3,6,8,15])
+ for(const rate of menuRates){
+  assert.equal(viewerRate(rate,0),rate)
+  assert.equal(viewerRate(rate,99),rate)
+  assert.equal(viewerRate(rate,NaN),rate)
+  for(const cap of adaptiveRates)assert.equal(viewerRate(rate,cap),Math.min(rate||Infinity,cap))
+ }
+ for(const rate of [6,8,15])assert.deepEqual(frameSize(rate),[1920,1080])
+ assert.deepEqual(frameSize(3),[1280,720])
+ assert.deepEqual(frameSize(.75),[640,360])
+})
+
+test('A high-rate fxTunnel response can carry a larger bounded fragment',async()=>{
+ const pipe=new PassThrough({highWaterMark:1536*1024})
+ const job={pipe,partSize:1536*1024,next:0,touch(){}}
+ pipe.end(Buffer.alloc(2*1024*1024))
+ let bytes=0
+ const res={writeHead(status){assert.equal(status,200)},end(chunk){bytes=chunk.length}}
+ await sendPart(job,res,assert.fail)
+ assert.equal(bytes,1536*1024)
+ await sendPart(job,res,assert.fail)
+ assert.equal(bytes,512*1024)
 })

@@ -1,6 +1,19 @@
 // Copyright (C) 2026 Semka
 // SPDX-License-Identifier: GPL-3.0-only
 
+// Mbit/s. Zero keeps the source file or requests native tab dimensions.
+export const menuRates=[3,6,8,15,0]
+export const adaptiveRates=[.75,1.5,...menuRates.filter(Boolean)]
+export function viewerRate(selected,limit){
+ return adaptiveRates.includes(limit)?Math.min(selected||Infinity,limit):selected
+}
+export function frameSize(rate){
+ if(rate>=6)return [1920,1080]
+ if(rate===3)return [1280,720]
+ if(rate===1.5)return [854,480]
+ return [640,360]
+}
+
 // Only identical, simultaneous requests share an encoder. Every HTTP response
 // still has its own TCP flow control. Keep the initial MP4 header for late joins.
 const joining=new Map()
@@ -91,7 +104,7 @@ export async function sendPart(job,res,done){
   }
   if(job.next&&pipe.readableLength<384*1024)await new Promise(ok=>setTimeout(ok,240))
   if(res.destroyed||pipe.destroyed)return done(502)
-  const bytes=pipe.read(Math.min(768*1024,pipe.readableLength))
+  const bytes=pipe.read(Math.min(job.partSize||768*1024,pipe.readableLength))
   if(!bytes||res.destroyed)return done(502)
   job.next++
   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':bytes.length})

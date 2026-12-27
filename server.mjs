@@ -5,7 +5,7 @@ import {updater} from './update.mjs'
 const updates=updater(process.cwd(),process.env.LOCALAPPDATA||os.homedir())
 import {identify,working,selectEncoder,encodeStream} from './hardware.mjs'
 import {PassThrough} from 'node:stream'
-import {deliver,sendPart} from './delivery.mjs'
+import {deliver,sendPart,menuRates,adaptiveRates,viewerRate,frameSize} from './delivery.mjs'
 import {installed,loginFx,startFx,admit,guestServer} from './tunnel.mjs'
 import {connect,watchExit,settings,saveSettings} from './connection.mjs'
 import {launch,site} from './cinema.mjs'
@@ -86,8 +86,9 @@ async function openMovie(input,compat,autoplay=false){
 // Pull the same MP4 in finite HTTP responses for proxies that buffer a long response.
 function openParts(client,key,from,rate,audio){
  client.parts?.pipe.destroy()
- const pipe=new PassThrough({highWaterMark:768*1024})
- const job=client.parts={key,pipe,rev:state.rev,next:0}
+ const partSize=(rate>8?1536:rate>6?1024:768)*1024
+ const pipe=new PassThrough({highWaterMark:partSize})
+ const job=client.parts={key,pipe,rev:state.rev,next:0,partSize}
  active.add(pipe)
  const idle=setTimeout(()=>pipe.destroy(),30000)
  job.touch=()=>idle.refresh()
@@ -99,7 +100,8 @@ function openParts(client,key,from,rate,audio){
 function encode(req,res,from,rate,audio){
  if(!Number.isFinite(from)||from<0||from>=state.duration)return res.writeHead(416).end()
  if(state.radio)return req.method==='HEAD'?res.writeHead(200,{'Content-Type':'audio/mpeg'}).end():encodeSound(res,from)
- const filter=rate?'scale=w=min(iw\\,'+(rate===6?1920:rate===3?1280:rate===1.5?854:640)+'):h=min(ih\\,'+(rate===6?1080:rate===3?720:rate===1.5?480:360)+'):force_original_aspect_ratio=decrease:force_divisible_by=2':'pad=ceil(iw/2)*2:ceil(ih/2)*2'
+ const [width,height]=frameSize(rate)
+ const filter=rate?'scale=w=min(iw\\,'+width+'):h=min(ih\\,'+height+'):force_original_aspect_ratio=decrease:force_divisible_by=2':'pad=ceil(iw/2)*2:ceil(ih/2)*2'
  const budget=rate?['-maxrate',rate*1000+'k','-bufsize',rate*1500+'k','-fpsmax','30','-tune','zerolatency']:[]
  const encoderArgs=['-nostdin','-v','error',...inputOptions,...(rate?['-readrate','1.25','-readrate_initial_burst','3.2']:[]),'-ss',String(from),'-i',file,
  '-map','0:v:0','-map','0:a:'+audio+'?','-c:v','libx264','-preset','veryfast','-threads','3','-crf','20','-pix_fmt','yuv420p','-vf',filter,...budget,'-g','48',
@@ -208,7 +210,7 @@ async function connectNetwork(choice,password){
     broadcast('offline','fxTunnel отключился. Открой зал заново.')
    })
    if(result.child.exitCode!==null)throw Error('fxTunnel отключился.')
-   gate=admit('fx',password);funnel=result.child;remote=result.guest;ip=result.address;mode='fx'
+   gate=admit('fx',password);funnel=result.child;remote=result.guest;ip=result.address;mode='fx';report()
    return
   }finally{connecting=false}
  }
@@ -236,6 +238,7 @@ const host=process.env.HOST_KEY||key()
 let room=key()
 const appVersion=JSON.parse(fs.readFileSync(new URL('./package.json',import.meta.url),'utf8')).version
 const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').replace('{{VERSION}}',appVersion)
+ .replace('{{VIDEO_RATES}}',JSON.stringify({menuRates,adaptiveRates}))
 const localTabs=new Set()
 const script=html.toString().match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/\r\n?/g,'\n')
 const hash=createHash('sha256').update(script).digest('base64')
@@ -246,6 +249,9 @@ const send=(r,type,data)=>{
  if(r.destroyed||r.writableEnded)return
  if(r.writableLength>512*1024){r.destroy();return}
  r.write('event: '+type+'\ndata: '+JSON.stringify(data)+'\n\n')
+}
+function tellGuests(type,data){
+ for(const [r,c] of clients)if(c.guest)send(r,type,data)
 }
 function broadcast(type,data){for(const r of clients.keys())send(r,type,data)}
 function roster(){broadcast('people',participants(clients.values()))}
@@ -296,7 +302,7 @@ function watchLive(req,res,id,q){
  if(!viewer||state.src===id)return res.writeHead(403).end()
  for(const r of listeners)if(r.viewer===id)r.destroy()
  res.viewer=id;res.gen=++generation
- res.limit=[.75,1.5,3,6].includes(+q.get('limit'))?+q.get('limit'):0
+ res.limit=viewerRate(state.liveRate||0,Number(q.get('limit')))
  res.writeHead(200,{'Content-Type':'application/octet-stream','X-Accel-Buffering':'no'})
  res.flushHeaders()
  listeners.add(res)
@@ -400,7 +406,11 @@ async function advance(d){
  if(index<0)return
  const item=upcoming[index]
  if(!item){
-  if(d.ended){remember(true);Object.assign(state,{playing:false,t:0,at:Date.now()});broadcast('state',state)}
+  if(d.ended){
+   remember(true);Object.assign(state,{playing:false,t:0,at:Date.now()})
+   broadcast('state',state)
+   tellGuests('showEnd',isRadio()?'radio':'movie')
+  }
   return
  }
  const job=busy=new AbortController()
@@ -438,6 +448,7 @@ function change(mode,title='',src='',mime='',extra={},autoplay=false,identity=''
  broadcast('state',state)
 }
 async function handler(req,res){
+ if(stopping)return res.writeHead(503).end()
  let url
  try{url=new URL(req.url,'http://local')}catch{return res.writeHead(400).end()}
  const q=url.searchParams,p=url.pathname
@@ -527,6 +538,7 @@ async function handler(req,res){
  if(p==='/settings'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
   if(q.get('encoder')&&q.get('encoder')!=='cpu')await identify(ffmpeg)
   saveSettings(q)
+  report()
   return done()
  }
  if(p==='/fx-login'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
@@ -634,7 +646,7 @@ async function handler(req,res){
   active.add(res);res.once('close',()=>active.delete(res))
   const remoteClient=guest||!!relay
   const limit=Number(q.get('limit'))
-  const rate=remoteClient&&!state.radio&&state.duration>0&&[.75,1.5,3,6].includes(limit)?Math.min(state.rate||6,limit):remoteClient?state.rate||0:0
+  const rate=remoteClient&&!state.radio&&state.duration>0?viewerRate(state.rate||0,limit):0
   const track=Number(q.get('audio')??state.defaultAudio)
   if(!Number.isInteger(track)||track<0||track>=Math.max(1,state.audios.length))return done(400)
   if(guest&&mode==='fx'&&rate&&q.has('part')&&!state.radio&&req.method==='GET'){
@@ -745,8 +757,9 @@ async function handler(req,res){
   change('empty','','','',{reset:true})
   await site({action:'close'})
  }
- else if(p==='/rate'&&state.mode==='file'&&state.duration>0&&[0,1.5,3,6].includes(d.rate)){
+ else if(p==='/rate'&&state.mode==='file'&&!state.radio&&state.duration>0&&menuRates.includes(d.rate)){
   if(d.rate!==state.rate){
+   for(const r of active)r.destroy()
    state.rate=d.rate;state.rev++
    broadcast('state',state)
   }
@@ -765,7 +778,11 @@ async function handler(req,res){
  }
  else if(p==='/hello'){c.admin=true;roster();if(state.mode==='live'&&state.src===id)for(const r of listeners)notifyRecorder('record',{gen:r.gen,limit:r.limit})}
  else if(busy)return done(409,'Дождись открытия файла.')
- else if(p==='/clear')change('empty')
+ else if(p==='/clear'){
+  const ended=state.mode!=='empty'
+  change('empty')
+  if(ended)tellGuests('showEnd',isRadio()?'radio':'stop')
+ }
  else if(p==='/enqueue'){
   if(upcoming.length>=(isRadio()?500:100))return done(400,'Очередь заполнена.')
   if(isRadio()&&d.file)return done(400)
@@ -804,6 +821,14 @@ async function handler(req,res){
   catch{return done(400,'Вставь HTTPS-ссылку на конкретное видео.')}
  }
 
+ else if(p==='/liveRate'&&state.mode==='live'&&state.src===id&&state.rev===d.rev&&menuRates.includes(d.liveRate)){
+  if(state.liveRate!==d.liveRate){
+   state.liveRate=d.liveRate;state.rev++
+   for(const r of listeners)r.end()
+   listeners.clear()
+   broadcast('state',state)
+  }
+ }
  else if(p==='/live'||p==='/tvSwitch'){
   const switching=p==='/tvSwitch'
   if(switching&&(state.mode!=='live'||state.src!==id||d.rev!==state.rev||!state.tv))return done(409,'Эфир завершён.')
@@ -813,7 +838,7 @@ async function handler(req,res){
   const trackId=upcoming[index]?.uid
   const title=d.video?(upcoming[index]?.title||'YouTube · Эфир'):'Показ вкладки'
   if(switching){state.trackId=trackId;state.title=title;broadcast('state',state)}
-  else{change('live',title,id,d.mime,{tv:!!d.video,trackId})}
+  else{change('live',title,id,d.mime,{tv:!!d.video,trackId,liveRate:menuRates.includes(d.liveRate)?d.liveRate:8})}
   if(!isRadio()&&index>=0){upcoming.splice(index,1);publishQueue()}
  }
  else return done(400)
@@ -835,7 +860,27 @@ async function showWindow(choice='auto'){
  try{await launch(link,choice);console.log('!opened')}catch{console.log('!browser')}
  finally{opening=false}
 }
-function stop(){for(const item of captions.values())item.kill?.();closeTunnel();for(const r of active)r.destroy();process.exit()}
+let lastReport='',stopping=false
+function report(){
+ if(process.env.ZAL_GUI!=='1'||stopping)return
+ const policy=mode==='fx'&&!settings().fx?' ask':''
+ const status='!state '+(mode||(connecting?'waiting':'ready'))+' '+participants(clients.values()).length+policy
+ if(lastReport!==status){console.log(status);lastReport=status}
+}
+function stop(){
+ if(stopping)return
+ stopping=true
+ const viewers=[...clients].filter(([,c])=>c.guest)
+ // Deliver the final event before the tunnel goes down. A network failure alone is not a goodbye.
+ tellGuests('sessionEnd',isRadio()?'radio':'cinema')
+ for(const [r] of viewers)r.end()
+ for(const item of captions.values())item.kill?.()
+ for(const r of active)r.destroy()
+ for(const r of listeners)r.end()
+ const finish=()=>process.exit(0)
+ if(viewers.length)setTimeout(finish,850)
+ else finish()
+}
 server.listen(port,'127.0.0.1',()=>{
  if(settings().encoder&&settings().encoder!=='cpu')identify(ffmpeg)
  if(process.env.ZAL_GUI==='1'){
@@ -843,8 +888,6 @@ server.listen(port,'127.0.0.1',()=>{
   let buf=''
   process.stdin.on('data',data=>{buf+=data;const lines=buf.split('\n');buf=lines.pop();for(const line of lines){if(line.trim()==='stop')stop();if(line.trim().startsWith('open '))showWindow(line.trim().split(' ')[1])}})
   process.stdin.on('end',stop)
-  let last=''
-  function report(){const status='!state '+(mode||(connecting?'waiting':'ready'))+' '+participants(clients.values()).length;if(last!==status){console.log(status);last=status}}
   report();setInterval(report,700).unref()
  }else console.log('Ведущий  http://127.0.0.1:'+port+'/#host='+host)
  if(process.env.OPEN_ZAL==='1')showWindow()

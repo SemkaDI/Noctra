@@ -67,7 +67,13 @@ html:has(:fullscreen) #lights{display:none}
 @media(min-width:851px){main{width:calc(100% - 44px)}header{padding-inline:22px}}
 @media(max-width:850px){#lights{clip-path:inset(0 0 calc(100% - 50px))}}
 #msgs b small{font-weight:400;font-size:10px}
-#rate{max-width:215px}</style>
+#rate,#quality{max-width:min(100%,240px)}
+body.sessionOver #stage{height:calc(100dvh - 100px);max-height:none;aspect-ratio:auto}
+body.sessionOver #empty h1{font-size:clamp(22px,3.8vw,68px);text-wrap:balance}
+body.sessionOver #empty small{letter-spacing:.2em}
+body.sessionOver #empty #hint{font-size:clamp(13px,1.35vw,22px);color:var(--accent)}
+@media(max-width:700px){body.sessionOver #stage{height:min(440px,65dvh)}body.sessionOver #empty>div:first-child{max-width:86%;margin:0 7%;text-shadow:0 2px 6px #000}body.sessionOver #sky{filter:brightness(.5)}body.sessionOver #empty p{max-width:100%;font-size:13px}}
+</style>
 <style>
 .fsOnly{display:none}
 main:focus{outline:none}main:fullscreen,body.closed main:fullscreen{display:block;width:100vw!important;height:100dvh!important;max-width:none;max-height:none;overflow:hidden;margin:0;padding:0;background:#000;isolation:isolate}
@@ -246,7 +252,7 @@ body.radio #tools>:is(#pick,#pathBtn,#compat,#rate,#share,#link),main:fullscreen
 <div id="controls"><div class="row" id="bar"><button class="fsOnly skip" title="Назад на 10 секунд" id="back">−10</button><button id="play" hidden>▶</button><button class="fsOnly skip" title="Вперёд на 10 секунд" id="ahead">+10</button><b id="title" class="grow">Кинозал</b><span id="clock"></span><button id="languages" title="Озвучка и субтитры" hidden><span>Звук · </span>CC</button><button id="mute" title="Включить или выключить звук (M)">🔊</button><input id="vol" type="range" min="0" max="1" step=".01" value="1" title="Громкость"><button class="fsOnly" id="float">Чат</button><button id="pip" title="Картинка в картинке" aria-label="Картинка в картинке" hidden>▣</button><button id="full" title="На весь экран (F)">⛶</button></div>
 <input type="range" hidden id="seek" min="0" step=".1" value="0">
 </div><div id="info"></div>
-<div id="radioTools" hidden><button class="primary" id="radioAdd">＋ Аудиофайлы</button><button id="radioPlaylist">Плейлист / YouTube</button><button id="radioPrev">← Назад</button><button id="radioStart">▶ Запустить</button></div><nav hidden id="tools"><button class="primary" id="pick">＋ Открыть фильм</button><button id="pathBtn">Вставить путь</button><select id="rate" hidden title="Качество файла для друзей"><option value="0">Друзьям · оригинал</option><option value="6">Друзьям · 1080p / 6 Мбит</option><option value="3">Друзьям · 720p / 3 Мбит</option><option value="1.5">Друзьям · 480p / 1,5 Мбит</option></select><button id="compat" hidden>Режим совместимости</button><button id="share">Показать вкладку</button><select id="quality"><option value="8">1080p · 8 Мбит/с</option><option value="4">720p · 4 Мбит/с</option><option value="14">1080p · 14 Мбит/с</option></select><button id="link">YouTube / ссылка</button><button id="stop" hidden>Завершить</button><button id="resetRoom" title="Остановить показ, убрать выбранный источник и очистить очередь">↺ Сбросить зал</button></nav>
+<div id="radioTools" hidden><button class="primary" id="radioAdd">＋ Аудиофайлы</button><button id="radioPlaylist">Плейлист / YouTube</button><button id="radioPrev">← Назад</button><button id="radioStart">▶ Запустить</button></div><nav hidden id="tools"><button class="primary" id="pick">＋ Открыть фильм</button><button id="pathBtn">Вставить путь</button><select id="rate" hidden title="Качество файла для друзей" aria-label="Битрейт файла для зрителей" data-rates='{{VIDEO_RATES}}'></select><button id="compat" hidden>Режим совместимости</button><button id="share">Показать вкладку</button><select id="quality" aria-label="Битрейт показа вкладки" title="Показ вкладки и YouTube. В исходном разрешении браузер всё равно кодирует эфир."></select><button id="link">YouTube / ссылка</button><button id="stop" hidden>Завершить</button><button id="resetRoom" title="Остановить показ, убрать выбранный источник и очистить очередь">↺ Сбросить зал</button></nav>
 <div hidden id="source"><div class="row"><b id="sourceTitle" class="grow"></b><button id="closeSite" title="Закрыть сайт">×</button></div>
 <div class="row" style="flex-wrap:wrap"><select id="season" hidden></select><select id="episode" hidden></select><button hidden id="playerOnly">Только плеер</button><button id="air" class="primary">В эфир</button><button id="toSite">К сайту ↗</button><button id="again">Найти снова</button></div>
 <small id="sourceHelp"></small></div><div id="tvTools" hidden><button class="primary" id="tvAir">В эфир</button><button id="tvShow">Открыть NOCTRA TV</button><button id="tvNext">Следующее</button><button id="tvClose">Закрыть TV</button><small id="tvNote"></small></div><div id="notice"></div></section>
@@ -288,7 +294,8 @@ body.radio #tools>:is(#pick,#pathBtn,#compat,#rate,#share,#link),main:fullscreen
 <h3>При выходе из Noctra</h3>
 <label class="setting">Отключать Tailscale на этом ПК<input id="closeFunnel" type="checkbox" role="switch"></label>
 <label class="setting">Закрывать окно Radmin VPN<input id="closeRadmin" type="checkbox" role="switch"></label>
-<small>Только для выбранной сети. Служба Radmin может остаться активной. Туннели зала всегда закрываются.</small>
+<label class="setting">Закрывать fxTunnel автоматически<input id="closeFx" type="checkbox" role="switch" checked></label>
+<small>Только для выбранной сети. Если выключить автозакрытие fxTunnel, при выходе Noctra спросит, завершить ли сеанс. Служба Radmin может остаться активной.</small>
 <h3>Обновления</h3>
 <label class="setting">Проверять раз в день при входе<input id="autoCheck" type="checkbox" role="switch"></label>
 <div class="prefAction"><button id="checkUpdate" type="button">Проверить сейчас</button><small id="updateStatus" role="status">Установка только с твоего согласия.</small></div>
@@ -375,11 +382,23 @@ if(n===4){
  }
  }
 }
-let X=1120,Y=492,R=276
+const X=n===2?1016:1120,Y=492,R=276
+function orbits(front){
+ g.save();g.translate(X,Y+30);g.rotate(-.43)
+ for(let j=0;j<3;j++){
+  g.beginPath()
+  const start=front?0:Math.PI
+  g.ellipse(0,0,371+j*12,81+j*8,0,start,start+Math.PI)
+  g.strokeStyle=a+(front?['93','db','a8'][j]:'78')
+  g.lineWidth=j===1?1.7:1.15;g.stroke()
+ }
+ g.restore()
+}
+if(n===2)orbits(false)
 glow(X-125,Y-120,420,a+'a0')
 g.save();g.shadowBlur=42;g.shadowColor=a;dot(X,Y,R,a);g.restore()
 dot(X+10,Y+10,R+2,gradient('#000105',dark,'#030508'))
-glow(914,308,105,a+'e0');spark(914,308,33,'#ffffff')
+glow(X-206,308,105,a+'e0');spark(X-206,308,33,'#ffffff')
 function ball(x,y,s,c){
  line(x,0,x,y-s,c+'88',1.6);rect(x-s*.19,y-s*1.12,s*.38,s*.18,c)
  let f=g.createRadialGradient(x-s*.46,y-s*.57,1,x,y,s)
@@ -388,9 +407,9 @@ function ball(x,y,s,c){
 if(n===2){
  line(X,0,X,Y-R,a,2);rect(X-34,Y-R-29,68,31,a)
  for(let i=-30;i<34;i+=6)line(X+i,187,X+i,215,'#784522',2)
- for(let [x,y,s] of [[118,300,40],[225,191,25],[734,213,28],[657,304,16],[1440,349,45],[1680,195,30]])ball(x,y,s,a)
+ for(let [x,y,s] of [[118,300,40],[225,191,25],[711,188,28],[612,275,16],[1356,222,42],[1680,195,30]])ball(x,y,s,a)
  for(let i=0;i<680;i++){let x=r()*1800,y=800+70*Math.sin(x/207)+r()*114;glow(x,y,r()*19+1,a+'84')}
- for(let j=0;j<3;j++){g.save();g.translate(1120,525);g.rotate(-.43);g.beginPath();g.ellipse(0,0,410+j*14,81+j*8,0,0,Math.PI);g.strokeStyle=a+'99';g.stroke();g.restore()}
+ orbits(true)
 }
 function pine(x,y,h,c,lit){
  line(x,y,x,y-h,c,3)
@@ -408,14 +427,118 @@ if(n===1||n===3){
  if(x%12===0)pine(x,y,15+r()*65,['#172333','#0c1824','#040910'][j])
  }
  if(n===3){
- for(let x=615;x<1450;x+=94){
- let y=787+Math.sin(x/91)*28
- rect(x,y,75,56,'#290f18');rect(x+53,y-37,10,31,'#28151b')
- for(let k=0;k<40;k++)rect(x+k,y-k,78-2*k,2,k>34?'#fff':'#3e1621')
- line(x-4,y,x+39,y-40,'#eee5e0',6);line(x+39,y-40,x+82,y,'#eee5e0',6)
- for(let j=12;j<70;j+=22){rect(x+j,y+11,10,16,'#ffd78b');glow(x+j,y+18,33,'#ff982b9a')}
+ // A single snow line anchors the village, lamp posts and front firs.
+ const snow=(x)=>776+18*Math.sin(x/107)+13*Math.cos(x/194)
+ function bank(y,top,bottom){
+  const c=g.createLinearGradient(0,y(1080)-5,0,y(1080)+122)
+  c.addColorStop(0,top);c.addColorStop(1,bottom)
+  g.beginPath();g.moveTo(-2,1002)
+  for(let x=-2;x<=1804;x+=3)g.lineTo(x,y(x))
+  g.lineTo(1804,1002);g.fillStyle=c;g.fill()
  }
- pine(1130,836,355,'#021310',true)
+ function oval(x,y,w,h,color){
+  g.beginPath();g.ellipse(x,y,w,h,0,0,2*Math.PI);g.fillStyle=color;g.fill()
+ }
+ function pool(x,y,w,h,c){
+  g.save();g.translate(x,y);g.scale(w,h);glow(0,0,1,c);g.restore()
+ }
+ function cabin(x,y,k,red){
+  g.save();g.translate(x,y);g.scale(k,k)
+  pool(7,3,95,13,'#0e1229dd')
+  // Gable, shaded side wall, and a snow-covered roof.
+  poly([[-40,0],[-40,-54],[0,-92],[40,-54],[40,0]],red?'#64262c':'#3f2431')
+  poly([[40,0],[40,-54],[68,-59],[68,-5]],'#281827')
+  rect(38,-91,10,26,'#482730');rect(36,-94,14,5,'#ffdedb')
+  poly([[-2,-97],[31,-97],[75,-55],[42,-50]],'#b5aabc')
+  poly([[-2,-97],[31,-97],[75,-55],[44,-56]],'#f9dede')
+  for(let d of [-1,1]){
+   line(0,-92,d*47,-49,'#391e2a',10)
+   line(0,-96,d*47,-53,'#ffefeb',6)
+  }
+  rect(-9,-32,18,33,'#281325');rect(-6,-29,12,29,'#53303a')
+  rect(-4,-25,8,11,'#ffce87');dot(5,-11,1.3,'#fec164')
+  function windowAt(u,v){
+   rect(u-9,v-12,18,24,'#2c1425');rect(u-7,v-10,14,20,'#ffc56e')
+   rect(u-7,v-10,14,9,'#ffdf95');line(u,v-10,u,v+10,'#773d27',1.8);line(u-7,v,u+7,v,'#773d27',1.6)
+   rect(u-10,v+11,20,3,'#ffdfdc');glow(u,v,31,'#ff9b3861')
+  }
+  windowAt(-24,-28);windowAt(24,-28)
+  dot(0,-61,8,'#281926');dot(0,-61,6,'#ffd991')
+  line(-6,-61,6,-61,'#793329',1.4);line(0,-67,0,-55,'#793329',1.4)
+  glow(0,-61,23,'#ff902956')
+  rect(49,-37,10,16,'#efa354');line(54,-37,54,-21,'#783727',1.5)
+  for(let j=0;j<7;j++)dot(-39+j*13,-47-6*Math.cos(j*.85),1.35,'#ffc281')
+  oval(-30,0,23,4,'#c4b5c9');oval(37,0,25,4,'#b3a5bf')
+  pool(0,5,50,12,'#ffc48494')
+  g.restore()
+ }
+ bank(x=>snow(x)-36,'#877795','#30314b')
+ for(const [x,k] of [[615,.45],[720,.54],[943,.43],[1296,.45],[1382,.56],[1510,.46],[1640,.47]])cabin(x,snow(x)-33,k,false)
+ bank(snow,'#dbc5ce','#303452')
+ for(let x=28;x<1800;x+=23+r()*57)if(x<590||x>1560||x>995&&x<1220)pine(x,snow(x)+5,47+r()*80,'#11192e',false)
+ for(const [x,k] of [[637,.81],[770,1.05],[919,.93],[1290,.91],[1440,1.12],[1572,.75]])cabin(x,snow(x)+6,k,x!==770&&x!==1290)
+ bank(x=>snow(x)+7+5*Math.sin(x/43),'#efd5da','#54486b')
+ const tx=1129,ty=snow(tx)+38
+ // Sweeping boughs, scalloped snow caps and garlands follow the same silhouette.
+ pool(tx,ty,164,22,'#1d1029bf')
+ glow(tx,ty-110,225,'#e8723a23')
+ rect(tx-10,ty-66,20,66,'#291724')
+ g.save();g.translate(tx,ty-302)
+ for(let row=8;row>=0;row--){
+  const w=17+row*11,base=29+row*30
+  const foliage=g.createLinearGradient(-w,base-25,w,base+6)
+  foliage.addColorStop(0,'#274852');foliage.addColorStop(.47,'#102d34');foliage.addColorStop(1,'#081827')
+  for(const d of [-1,1]){
+   g.save();g.scale(d,1)
+   g.beginPath();g.moveTo(-1,Math.max(-2,base-58))
+   g.quadraticCurveTo(w*.44,base-11,w+6,base+3)
+   for(let b=10;b>=0;b--){
+    const t=b/10
+    g.lineTo(w*t,base+Math.sin(t*2.7)*10+4+r()*6)
+    g.lineTo(w*(t-.03),base+Math.sin(t*2.7)*10+r()*2)
+   }
+   g.lineTo(-1,base+7);g.closePath();g.fillStyle=foliage;g.fill()
+   for(let b=0;b<14;b++){
+    const t=.1+.9*r(),x=t*w,y=base-18*(1-t)*(1-t)+r()*9
+    line(x-8,y-7,x+4,y+2,b%2?'#7590984f':'#06101c90',1.8)
+   }
+   g.beginPath();g.moveTo(w*.5,base-15);g.quadraticCurveTo(w*.79,base,w+4,base+2)
+   g.quadraticCurveTo(w*.76,base+3,w*.5,base-15);g.fillStyle='#ffebefac';g.fill()
+   g.restore()
+  }
+ }
+ for(let j=0;j<6;j++){
+  const w=17+j*15,base=31+42*j
+  const arc=t=>base+12*(1-t*t)+t*(j%2?7:-7)
+  g.beginPath()
+  for(let i=0;i<=40;i++){const t=i/20-1;g.lineTo(t*w,arc(t))}
+  g.lineWidth=1.2;g.strokeStyle='#eeaa6085';g.stroke()
+  const count=4+j*3
+  for(let i=0;i<=count;i++){
+   const t=i/count*2-1,x=t*w,y=arc(t)
+   glow(x,y,10,'#ffad4bba');dot(x,y,1.8,'#fff2bb')
+  }
+  for(let i=0;i<j+2;i++){
+   const x=w*((i+.35+r()*.3)/(j+2)*2-1),y=base-8+r()*10
+   dot(x,y,3.8,i%3?'#d34844':'#eab16c');dot(x-1,y-1,1.2,'#fff0c1')
+  }
+ }
+ glow(0,0,44,'#ffd6808f')
+ const star=[]
+ for(let i=0;i<10;i++){const t=i*Math.PI/5,k=i%2?7:16;star.push([k*Math.sin(t),-k*Math.cos(t)])}
+ poly(star,'#ffe5a0');spark(0,0,7,'#fff8df');g.restore()
+ for(const x of [696,860,996,1255,1385,1540]){
+  const y=snow(x)+30
+  line(x,y,x,y-37,'#221b2c',3);rect(x-4,y-42,8,12,'#ffe1a3')
+  poly([[x-7,y-42],[x,y-49],[x+7,y-42]],'#211a2c')
+  glow(x,y-37,34,'#ffa14d94');pool(x,y,46,9,'#ffc27baf')
+ }
+ bank(x=>845+15*Math.cos(x/104)+21*Math.sin(x/283),'#a197b4','#18192f')
+ for(let i=0;i<480;i++){
+  const x=r()*1800,y=839+r()*139
+  if(y>snow(x)+48)dot(x,y,r()*1.5,'#fff5ed80')
+ }
+ for(const x of [0,92,245,391,520,1640,1734,1792])pine(x,950,125+r()*145,'#080e20',false)
  for(let i=0;i<65;i++){let x=i*28,y=110+93*Math.abs(Math.sin(x/205));line(x,y,x+28,110+93*Math.abs(Math.sin((x+28)/205)),'#c09873',2);glow(x,y+6,25,'#ffac49a8');dot(x,y+6,4,i%3?'#ffe6ac':'#ff5740')}
  }else for(let x of [30,110,1710,1600,1300,1230,850,770])pine(x,934,130+r()*245,'#020c12',false)
 }
@@ -528,6 +651,7 @@ async function refreshNetworks(){
  $('networkPrefs').hidden=false
  $('closeRadmin').checked=data.settings.radmin
  $('closeFunnel').checked=data.settings.funnel
+ $('closeFx').checked=data.settings.fx!==false
  $('guestLimit').value=data.settings.limit
  $('encoder').value=data.settings.encoder||'cpu'
  const pick=network||document.querySelector('[name=network]:checked')?.value||(data.networks.radmin?'radmin':data.networks.funnel?'funnel':data.networks.fx?'fx':'radmin')
@@ -548,7 +672,7 @@ if(host){
  if($('autoCheck').checked&&Date.now()-Number(localStorage.lastNoctraCheck||0)>86400000)setTimeout(checkUpdate,500)
  prefs.querySelector('form').addEventListener('submit',async e=>{
   e.preventDefault()
-  const q=new URLSearchParams({encoder:$('encoder').value,radmin:$('closeRadmin').checked,funnel:$('closeFunnel').checked,limit:$('guestLimit').value})
+  const q=new URLSearchParams({encoder:$('encoder').value,radmin:$('closeRadmin').checked,fx:$('closeFx').checked,funnel:$('closeFunnel').checked,limit:$('guestLimit').value})
   try{
    const r=await fetch(api('settings')+'&'+q,{method:'POST',headers})
    if(!r.ok)throw Error()
@@ -695,6 +819,11 @@ $('join').onsubmit=async e=>{
  es.onerror=()=>{closePeers();warning('Связь прервана · подключаемся…');$('status').textContent='Связь прервана';if(es.readyState===2)note('Проверь ссылку. После перезапуска нужно новое приглашение.')}
  const on=(t,f)=>es.addEventListener(t,e=>f(JSON.parse(e.data)))
  on('rtc',rtcMessage)
+ on('showEnd',kind=>{
+  const msg=kind==='radio'?'Диджей ушёл за чаем. Чат ещё в эфире!':kind==='movie'?'Титры закончились. Теперь ваша очередь спорить о концовке!':'Антракт! Самое время проверить, что в холодильнике.'
+  warning(msg);endTipUntil=Date.now()+4500
+ })
+ on('sessionEnd',goodbye)
  on('offline',message=>{if(host){$('invite').disabled=true;note(message)}})
  on('warning',warning);on('unrecord',unrecord);on('queue',renderQueue);on('state',apply);on('record',record)
  on('people',list=>{
@@ -715,7 +844,43 @@ $('join').onsubmit=async e=>{
  })
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 }
-let tipUntil=0,tipTimer,measuring=false,baseline=0,lastDelay=0,probeFailures=0
+let sessionOver=false
+function goodbye(kind){
+ if(host||sessionOver)return
+ sessionOver=true
+ es.close()
+ for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close()
+ apply({mode:'empty',rev:s.rev+1,t:0,at:Date.now(),reset:true,radio:false})
+ const text=kind==='radio'?['Диджей ушёл спать.','Он клялся, что включит ещё один трек.']:
+  [['Попкорн доеден.','Даже тот, что застрял между подушками.'],
+   ['Сцены после титров нет.','Мы проверили. Можно идти за чаем.'],
+   ['Киномеханик сбежал.','Говорит, завтра рано вставать.']][Math.floor(Math.random()*3)]
+ document.body.classList.add('sessionOver')
+ const empty=$('empty')
+ empty.querySelector('small').textContent='Сеанс завершён'
+ empty.querySelector('h1').textContent=text[0]
+ $('hint').textContent=text[1]
+ const next=document.createElement('p')
+ next.textContent='Ведущий закрыл зал. Для следующего сеанса попроси новую ссылку.'
+ $('hint').after(next)
+ $('status').textContent='Зал закрыт'
+ $('count').textContent='Сеанс завершён'
+ $('msgs').querySelector(':scope > small')?.remove()
+ if(!$('msgs').childElementCount){
+  $('side').hidden=$('toggle').hidden=true
+  root.classList.add('closed')
+ }
+ for(const key of ['people','chat','queueButton','controls','netTip','transport','notice','source'])$(key).hidden=true
+}
+let endTipUntil=0,tipUntil=0,tipTimer,measuring=false,baseline=0,lastDelay=0,probeFailures=0
+const {menuRates,adaptiveRates}=JSON.parse($('rate').dataset.rates)
+for(const rate of menuRates){
+ const label=rate+' Мбит/с · '+(rate===3?'720p':'1080p')
+ $('rate').add(new Option('Файл · '+(rate?label:'Оригинал'),rate))
+ $('quality').add(new Option('Эфир · '+(rate?label:'Исходное разрешение'),rate))
+}
+$('quality').value='8'
+const lowerRate=rate=>adaptiveRates.filter(x=>x<rate).at(-1)||0
 let badUntil=0,localRate=0,lastRecovery=0,progressAt=0,lastPosition=-1,retries=0,holdSince=0
 let lastJump=0,lastSmooth=0,loadStarted=0,liveLimit=0,healthyAt=0,waitingSince=0
 function buffers(){
@@ -726,7 +891,7 @@ function buffers(){
 }
 const targetTime=()=>s.t+(s.playing?Math.max(0,Date.now()+offset-s.at)/1000:0)
 function warning(msg){
- if(!msg)return
+ if(!msg||sessionOver||Date.now()<endTipUntil)return
  const now=Date.now()
  if(now<tipUntil&&$('netTip').textContent===msg)return
  tipUntil=now+7500
@@ -760,6 +925,7 @@ async function measure(){
   const a=Date.now(),r=await fetch(api('time')+windowInfo()+(probes.length?'&rtt='+Math.min(30000,Math.max(0,ping))+'&missed='+Number(missedSample||probeFailures>0):''),{signal:AbortSignal.timeout(3200),cache:'no-store',priority:'high'})
   if(!r.ok)throw Error()
   const t=Number(await r.text()),b=Date.now()
+  if(sessionOver)return
   if(!Number.isFinite(t))throw Error()
   ping=b-a
   probes.push({rtt:ping,shift:t-(a+b)/2});if(probes.length>6)probes.shift()
@@ -776,6 +942,7 @@ async function measure(){
   probeFailures=0;lastDelay=ping
   $('status').replaceChildren(signalBars(level),' '+ping+' мс')
  }catch{
+  if(sessionOver)return
   probeFailures++;badUntil=Date.now()+18000
   $('status').replaceChildren(signalBars(0),' Нет ответа')
   warning('Нет ответа от зала · '+probeFailures)
@@ -793,7 +960,7 @@ function refreshVideo(reduce=false){
  if(!['url','file'].includes(s.mode)||locked)return
  if(reduce&&!host&&s.mode==='file'&&!s.radio&&s.duration){
   const prev=localRate||s.rate||s.bitrate||8
-  const next=prev>6?6:prev>3?3:prev>1.5?1.5:prev>.75 ? .75:0
+  const next=lowerRate(prev)
   if(next){
    localRate=next;forcedEncode=s.convert=true
    warning('Только у тебя · '+next+' Мбит/с')
@@ -842,7 +1009,7 @@ function liveFailure(signal){
 }
 function reconnectLive(reduce){
  abort?.abort()
- if(reduce)liveLimit=liveLimit===0?3:liveLimit===3?1.5:.75
+ if(reduce)liveLimit=lowerRate(liveLimit||s.liveRate||Infinity)||adaptiveRates[0]
  liveGen=0;stamp=0;progressAt=Date.now()
  abort=new AbortController();watch(abort.signal)
 }
@@ -1288,6 +1455,7 @@ function updateButtons(){
  $('play').title=s.playing?'Пауза':'Воспроизвести'
 }
 document.onkeydown=e=>{
+ if(sessionOver)return
  if(e.key==='Escape'&&isFull()&&!document.querySelector('dialog[open]')){e.preventDefault();document.exitFullscreen().catch(()=>{});return}
  if(e.target.matches('input:not([type=range]),select,textarea')||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]'))return
  if(e.target.matches('input[type=range]')&&e.key.startsWith('Arrow'))return
@@ -1473,7 +1641,10 @@ async function start(){
  try{await v.play()}catch(e){if(e.name==='NotAllowedError'&&rev===s.rev){locked=true;$('unlock').hidden=false}}finally{starting=false}
 }
 $('unlock').onclick=()=>{locked=false;$('unlock').hidden=true;start()}
-$('rate').onchange=()=>post('rate',{rate:Number($('rate').value)})
+$('rate').onchange=async()=>{
+ try{await post('rate',{rate:Number($('rate').value)})}
+ catch{$('rate').value=String(s.rate||0);warning('Не удалось изменить битрейт фильма.')}
+}
 function apply(next){
  if(next.mode!==s.mode||next.movieKey!==s.movieKey||next.src!==s.src)resetTracks(next)
  if(next.rev!==s.rev)localRate=0
@@ -1482,6 +1653,7 @@ function apply(next){
  next.convert=forcedEncode||(next.mode==='file'&&audioIndex!==next.defaultAudio)
  $('rate').hidden=next.radio||next.mode!=='file'||!next.duration
  $('rate').value=String(next.rate||0)
+ if(next.mode==='live'&&next.src===id)$('quality').value=String(next.liveRate??8)
  const changed=next.rev!==s.rev,trackChanged=next.trackId!==s.trackId;s=next
  const movie=['file','url'].includes(s.mode)
  if(!s.playing)finishedRev=-1
@@ -1540,7 +1712,7 @@ function tick(force=false){
     lastJump=now;v.currentTime=Math.max(v.currentTime,Math.min(end-.55,age-goal))
    }
    if(v.readyState>=2&&age>=goal&&(lag>=Math.min(goal*.65,1.8)||age>goal+1))start()
-   $('info').textContent='Эфир · Задержка ≈ '+Math.max(0,behind).toFixed(1)+' с · Буфер '+Math.max(0,lag).toFixed(1)+' с'
+   $('info').textContent='Эфир · '+((liveLimit||s.liveRate)?(liveLimit||s.liveRate)+' Мбит/с':'Исходное разрешение')+' · Задержка ≈ '+Math.max(0,behind).toFixed(1)+' с · Буфер '+Math.max(0,lag).toFixed(1)+' с'
   }
   return
  }
@@ -1558,8 +1730,7 @@ function tick(force=false){
    if(!healthyAt)healthyAt=now
    if(now-healthyAt>60000){
     const ceiling=s.rate||s.bitrate
-    localRate=localRate===.75&&ceiling>=1.5?1.5:localRate===1.5&&ceiling>=3?3:localRate===3&&ceiling>=6?6:0
-    if(localRate===s.rate)localRate=0
+    localRate=adaptiveRates.find(rate=>rate>localRate&&rate<ceiling)||0
     forcedEncode=!!(s.sourceConvert||localRate||s.rate)
     s.convert=forcedEncode||audioIndex!==s.defaultAudio
     refreshVideo();return
@@ -1599,7 +1770,25 @@ v.addEventListener('canplay',()=>{if(v.paused)tick()})
 v.addEventListener('seeked',()=>{if(v.paused&&fileStream)tick()})
 v.onerror=()=>fileStream?fileStream.fallback():note(s.radio?'Не получилось воспроизвести трек. Проверь файл или выбери следующий.':'Видео не воспроизводится. Проверь доступ к ссылке и кодек. Для файла попробуй MP4 с H.264 и AAC.')
 
-$('quality').onchange=()=>{if(stream)note('Чтобы изменить качество, заново выбери вкладку.')}
+function captureSize(rate){
+ if(!rate)return {}
+ return {width:{max:rate===3?1280:1920},height:{max:rate===3?720:1080},frameRate:{max:30}}
+}
+$('quality').onchange=async()=>{
+ if(!stream||s.mode!=='live'||s.src!==id)return
+ const track=stream.getVideoTracks()[0],rev=s.rev,old=s.liveRate,liveRate=+$('quality').value
+ $('quality').disabled=true
+ try{
+  await track.applyConstraints(captureSize(liveRate))
+  await post('liveRate',{rev,liveRate})
+ }catch{
+  if(s.rev===rev){
+   await track.applyConstraints(captureSize(old)).catch(()=>{})
+   $('quality').value=String(old)
+   warning('Не удалось сменить качество. Попробуй заново показать вкладку.')
+  }
+ }finally{$('quality').disabled=false}
+}
 function endCapture(){
  for(const gen of recorders.keys())unrecord(gen)
  stream?.getTracks().forEach(t=>t.stop());stream=null
@@ -1611,7 +1800,7 @@ async function share(forTV){
  if(!navigator.mediaDevices?.getDisplayMedia)return note('Запусти ведущего с адреса 127.0.0.1 в Chrome или Edge.')
  try{
  const bitrate=+$('quality').value
- const src=await navigator.mediaDevices.getDisplayMedia({video:{width:{max:bitrate===4?1280:1920},height:{max:bitrate===4?720:1080},frameRate:{max:30}},audio:{suppressLocalAudioPlayback:false}})
+ const src=await navigator.mediaDevices.getDisplayMedia({video:bitrate?captureSize(bitrate):true,audio:{suppressLocalAudioPlayback:false}})
  if(version!==resetVersion){src.getTracks().forEach(t=>t.stop());return}
  const mime='video/webm;codecs=vp8'+(src.getAudioTracks().length?',opus':'')
  if(!MediaRecorder.isTypeSupported(mime)||!MediaSource.isTypeSupported(mime)){src.getTracks().forEach(t=>t.stop());return note('Используй Chrome или Edge')}
@@ -1624,7 +1813,7 @@ async function share(forTV){
  }
  endCapture();stream=src
  src.getVideoTracks()[0].onended=()=>{if(stream===src)post('clear')}
- try{await post('live',{mime,...(forTV?{uid:tvItem.uid,video:tvItem.src}:{})})}
+ try{await post('live',{mime,liveRate:bitrate,...(forTV?{uid:tvItem.uid,video:tvItem.src}:{})})}
  catch(e){endCapture();throw e}
  if(forTV&&tv){
   tvActive=true;$('tvAir').hidden=true
@@ -1642,7 +1831,10 @@ function unrecord(gen){
 }
 function record({gen,limit}){
  if(!stream||s.src!==id||recorders.has(gen))return
- const bitrate=Math.min(+$('quality').value,limit||Infinity)
+ // Browser capture has no bit-exact passthrough. Scale the native preset to the captured frame.
+ const frame=stream.getVideoTracks()[0].getSettings()
+ const native=Math.min(48,Math.max(3,Math.round((frame.width||1920)*(frame.height||1080)*(frame.frameRate||30)*.24/1e6)))
+ const bitrate=Math.min(s.liveRate||native,limit||Infinity)
  const r=new MediaRecorder(stream,{mimeType:s.mime,videoBitsPerSecond:bitrate*1e6,audioBitsPerSecond:160000})
  recorders.set(gen,r)
  const origin=Date.now()+offset
