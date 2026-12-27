@@ -28,6 +28,8 @@ build/
 *.json
 !package.json
 !package-lock.json
+!/english.json
+language.txt
 Profiles/
 profiles/
 profile-*/

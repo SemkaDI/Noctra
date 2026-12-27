@@ -6,6 +6,7 @@ import {updater} from './update.mjs'
 const updates=updater(process.cwd(),process.env.LOCALAPPDATA||os.homedir())
 import {identify,working,selectEncoder,encodeStream} from './hardware.mjs'
 import {PassThrough} from 'node:stream'
+import {streamMeter,chooseStep,clockShift} from './playback.mjs'
 import {deliver,sendPart,menuRates,adaptiveRates,viewerRate,frameSize} from './delivery.mjs'
 import {installed,loginFx,startFx,admit,guestServer} from './tunnel.mjs'
 import {connect,watchExit,settings,saveSettings} from './connection.mjs'
@@ -39,7 +40,7 @@ Add-Type -AssemblyName System.Windows.Forms
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $d = New-Object System.Windows.Forms.OpenFileDialog
 $d.Filter = 'Video|*.mov;*.mp4;*.m4v;*.webm;*.mkv;*.avi;*.ts;*.m2ts;*.wmv'
-$d.Title = 'NOCTRA — Открыть фильм'
+$d.Title = if ($env:NOCTRA_LANG -eq 'en') { 'NOCTRA — Open movie' } else { 'NOCTRA — Открыть фильм' }
 $w = New-Object System.Windows.Forms.Form
 $w.TopMost = $true
 if ($d.ShowDialog($w) -eq 'OK') { [Console]::Write($d.FileName) }
@@ -78,7 +79,7 @@ async function openMovie(input,compat,autoplay=false){
  signal.throwIfAborted()
  if(convert&&!(duration>0&&Number.isFinite(duration)))throw Error()
  const bitrate=duration>0?fs.statSync(real).size*8/duration/1e6:0
- const rate=duration>0&&((['funnel','fx'].includes(mode)&&(bitrate>6||convert))||(mode==='radmin'&&bitrate>8))?6:0
+ const rate=duration>0&&((['funnel','fx'].includes(mode)&&(bitrate>6||convert))||(mode==='radmin'&&(bitrate>8||convert)))?6:0
  const stat=fs.statSync(real)
  const identity=movieId(real.toLowerCase()+'|'+stat.size+'|'+stat.mtimeMs)
  change('file',path.basename(real),'',ext==='.webm'&&!convert?'video/webm':'video/mp4',{convert,duration,rate,bitrate,audios,subs,movieKey:key(),defaultAudio:Math.max(0,audios.findIndex(t=>t.preferred))},autoplay,identity)
@@ -119,7 +120,7 @@ function encode(req,res,from,rate,audio){
    const job=encodeStream(ffmpeg,encoderArgs,device,rate,name=>{
     broadcast('warning','Кодировщик '+name.toUpperCase()+' недоступен. Переключаюсь на CPU.')
    })
-   return {stream:paced(job.stream,(rate*1.45+.35)*125000),stop:job.stop}
+   return {stream:paced(job.stream,(rate*1.28+.28)*125000),stop:job.stop}
   })
  }
  const proc=spawn(ffmpeg,encoderArgs,{windowsHide:true,stdio:['ignore','pipe','inherit']})
@@ -238,7 +239,10 @@ const key=()=>randomBytes(20).toString('hex')
 const host=process.env.HOST_KEY||key()
 let room=key()
 const appVersion=JSON.parse(fs.readFileSync(new URL('./package.json',import.meta.url),'utf8')).version
+const english=JSON.parse(fs.readFileSync(new URL('./english.json',import.meta.url),'utf8'))
 const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').replace('{{VERSION}}',appVersion)
+ .replace('/* playback helpers */',()=>[streamMeter,chooseStep,clockShift].join('\n'))
+ .replace('{{ENGLISH}}',()=>JSON.stringify(english).replaceAll('<','\\u003c'))
  .replace('{{VIDEO_RATES}}',JSON.stringify({menuRates,adaptiveRates}))
 const localTabs=new Set()
 const script=html.toString().match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/\r\n?/g,'\n')
@@ -286,13 +290,19 @@ setInterval(()=>remember(),4000).unref()
 process.on('exit',()=>remember())
 
 // Smooth the initial burst of range requests and stop reading on disconnect.
+// Limit bursts even if FFmpeg or a range stream supplies a very large chunk.
+// Carry fractional timing across writes, never try to catch up a blocked socket.
 async function* paced(source,bytesPerSecond){
  let due=performance.now()
+ const block=Math.max(4096,Math.min(32768,Math.floor(bytesPerSecond*.035)))
  for await(const data of source){
-  const now=performance.now()
-  if(due>now)await new Promise(resolve=>setTimeout(resolve,Math.min(400,due-now)))
-  due=Math.max(due,performance.now()-50)+data.length*1000/bytesPerSecond
-  yield data
+  for(let i=0;i<data.length;i+=block){
+   const remaining=due-performance.now()
+   if(remaining>1)await new Promise(resolve=>setTimeout(resolve,remaining))
+   const chunk=data.subarray(i,i+block)
+   due=Math.max(due,performance.now()-12)+chunk.length*1000/bytesPerSecond
+   yield chunk
+  }
  }
 }
 function notifyRecorder(event,value){
@@ -434,13 +444,15 @@ async function advance(d){
 // Short lead for a warm start. Give a new encoder a head start on cold seeks.
 // Reports can only select a bounded delay, never hold the whole room open.
 function startLead(t,seek){
- if(!(state.rate||state.convert))return 0
+ if(state.mode!=='file'||state.radio)return 0
  const guests=[...clients.values()].filter(c=>c.guest)
  if(!guests.length&&!state.convert)return 0
- if(!seek)return 140
+ const delays=guests.filter(c=>c.sample&&Date.now()-c.sample<8000).map(c=>c.ms)
+ const lead=Math.min(300,Math.max(140,...delays.map(ms=>ms/2+85)))
+ if(!seek)return lead
  const warm=guests.length&&guests.every(({window:w})=>
   w?.rev===state.rev&&Date.now()-w.at<5000&&w.lo<=t+.04&&w.hi>t+.65)
- return warm?140:700
+ return warm?lead:Math.min(950,lead+560)
 }
 function releaseMedia(){
  for(const item of captions.values())item.kill?.();captions.clear()
@@ -619,7 +631,7 @@ async function handler(req,res){
     setTimeout(()=>{if(state.rev===rev&&![...clients.values()].some(x=>x.admin&&x.id===id))change('empty')},8000)
    }
   })
-  send(res,'state',state);send(res,'mix',isRadio()&&!!unmixed);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
+  send(res,'state',{...state,serverNow:Date.now()});send(res,'mix',isRadio()&&!!unmixed);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
  }
  if(p==='/time'){
   if(current&&q.has('rtt')){
@@ -697,7 +709,7 @@ async function handler(req,res){
   if(req.method==='HEAD')return res.end()
   const input=fs.createReadStream(file,{start:a,end:b,highWaterMark:32768})
   if(remoteClient&&!state.radio&&state.bitrate>0){
-   const cap=Math.max(2.5,state.bitrate*1.35)*125000
+   const cap=Math.max(1.2,state.bitrate*1.24)*125000
    return await pipeline(input,source=>paced(source,cap),res)
   }
   return await pipeline(input,res)
@@ -902,7 +914,8 @@ async function showWindow(choice='auto'){
  if(!['auto','chrome','msedge','firefox','nativefirefox'].includes(choice))return
  if(opening)return
  opening=true
- const link='http://127.0.0.1:'+port+'/#host='+host
+ const lang=process.env.NOCTRA_LANG
+ const link='http://127.0.0.1:'+port+'/#host='+host+(['ru','en'].includes(lang)?'&lang='+lang:'')
  try{await launch(link,choice);console.log('!opened')}catch{console.log('!browser')}
  finally{opening=false}
 }

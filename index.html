@@ -2,6 +2,8 @@
 <!-- Copyright (C) 2026 Semka | SPDX-License-Identifier: GPL-3.0-only -->
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOCTRA • Different places. Same movie.</title><link rel="icon" href="/favicon.ico">
 <style>
+html:not([data-ui]) body>:not(#chooseLanguage){visibility:hidden}
+html:not([data-ui]) body{overflow:hidden;background:#04121a}
 *{box-sizing:border-box}body{margin:0;background:#0d0e13;color:#f8f6ff;font:15px system-ui,sans-serif;--accent:#d1ff71;--line:#303039;--dim:#a6a6b5}
 header,.row,form,nav{display:flex;align-items:center;gap:12px}header{height:68px;border-bottom:1px solid var(--line);padding:0 4vw}b.logo{font-size:27px;font-weight:950;letter-spacing:-1px}i{display:inline-block;width:28px;height:24px;transform:skew(-16deg);background:repeating-linear-gradient(90deg,var(--accent) 0 7px,transparent 7px 10px);margin-right:8px;vertical-align:-2px}
 .grow{flex:1;min-width:0}button,input,select{font:inherit;border:1px solid #373742;border-radius:12px;background:#23232d;color:inherit;padding:12px 16px;min-width:0}button{cursor:pointer;font-weight:600}button:hover{filter:brightness(1.16)}button.primary{background:var(--accent);border-color:transparent;color:#151914}small,#status,#info{font-size:13px;color:var(--dim)}#status{color:var(--accent)}main{width:92%;max-width:1700px;margin:22px auto;display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:22px}
@@ -493,10 +495,84 @@ button.songRow:hover{background:#ffffff0d}
 <button type="button" id="usual">Открыть обычной вкладкой</button><button type="button" id="asVideo">Это прямая ссылка на видео</button>
 <button type="button" id="queueLink" hidden>Добавить в очередь…</button><button type="button" id="cancelWeb">Отмена</button>
 </form></dialog>
+<style>
+#chooseLanguage{background:radial-gradient(ellipse at 82% -8%,#244e57,transparent 58%),linear-gradient(140deg,#152536,#0a1720);border:1px solid #ffffff24;color:#eef8fc;box-shadow:0 40px 150px #000b;padding:30px;width:min(410px,93vw);border-radius:24px}
+#chooseLanguage::backdrop{background:radial-gradient(ellipse at 35% 18%,#132f3d,transparent 65%),#050c17}
+#chooseLanguage .logo{display:flex;align-items:center;color:#fff;gap:8px;letter-spacing:3px;font-size:16px}
+#chooseLanguage svg{width:26px;height:26px;--accent:#94f9df}
+#chooseLanguage h1{font-size:26px;letter-spacing:-.03em;margin:28px 0 2px}
+#chooseLanguage p{color:#bfd1de;font-size:15px;margin:0 0 24px}
+#chooseLanguage button{display:flex;font-size:16px;align-items:center;border:1px solid #ffffff21;width:100%;background:#ffffff08;padding:13px 15px;gap:14px;border-radius:14px}
+#chooseLanguage button+button{margin-top:10px}
+#chooseLanguage button span{font-size:12px;letter-spacing:1px;border-radius:8px;color:#99ffe1;background:#8af9db18;padding:8px}
+#chooseLanguage button:after{content:"→";margin-left:auto;color:#99ffe1}
+#chooseLanguage button:hover,#chooseLanguage button:focus-visible{outline:none;border-color:#99ffe1;background:#8af9db12}
+</style>
+<dialog id="chooseLanguage" aria-labelledby="langPrompt langPromptEN">
+<div id="langBrand"></div><h1 lang="ru" id="langPrompt">Выбери язык</h1><p lang="en" id="langPromptEN">Choose your language</p>
+<button lang="ru" id="chooseRU"><span aria-hidden="true">RU</span>Русский</button>
+<button lang="en" id="chooseEN"><span aria-hidden="true">EN</span>English</button>
+</dialog>
 <script type="module">
 const $=id=>document.getElementById(id),v=$('v'),params=new URLSearchParams(location.hash.slice(1)),host=params.get('host'),id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+// Locale is private to this viewer. No request for credentials, room metadata
+// or media is made before the language choice.
+const translations={{ENGLISH}}
+function chooseLanguage(){
+ const preset=host&&params.get('lang')
+ if(preset==='ru'||preset==='en')return preset
+ const picker=$('chooseLanguage')
+ $('langBrand').append(document.querySelector('#welcome .logo').cloneNode(true))
+ return new Promise(resolve=>{
+  picker.oncancel=e=>e.preventDefault()
+  for(const locale of ['ru','en']){
+   const option=$('choose'+locale.toUpperCase())
+   option.autofocus=localStorage.noctraLanguage===locale
+   option.onclick=()=>{picker.close();resolve(locale)}
+  }
+  picker.showModal()
+ })
+}
+const locale=await chooseLanguage()
+localStorage.noctraLanguage=locale
+$('chooseLanguage').remove()
+document.documentElement.lang=locale
+function ui(text){
+ return locale==='en'&&Object.hasOwn(translations,text)?translations[text]:text
+}
+// Only touch static markup once. Chat messages, user labels, links, passwords,
+// filenames, subtitle cues and third-party website text must never be translated.
+if(locale==='en'){
+ const nodes=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
+ for(let node;node=nodes.nextNode();){
+  if(node.parentElement.matches('script,style'))continue
+  const label=node.data.trim()
+  if(label&&Object.hasOwn(translations,label))node.data=node.data.replace(label,()=>ui(label))
+ }
+ for(const attr of ['title','placeholder','aria-label']){
+  for(const node of document.querySelectorAll('['+attr+']'))node.setAttribute(attr,ui(node.getAttribute(attr)))
+ }
+}
+document.documentElement.dataset.ui=locale
+function serverText(raw){
+ if(locale!=='en'||!raw)return raw
+ if(Object.hasOwn(translations,raw))return ui(raw)
+ return raw
+  .replace(/^Кодировщик (.+) недоступен\. Переключаюсь на CPU\.$/,'$1 encoder unavailable. Switching to CPU.')
+  .replace(/Потери ICMP · (\d+) из (\d+)$/,'ICMP loss · $1 of $2')
+  .replace(/^Доступна v([\d.]+) (.*)$/,(_,v,detail)=>'Available · v'+v+' '+ui(detail))
+  .replace(/^Установлено в (.+)\. Закройте зал и откройте там Noctra\.exe\. Для отката запустите прежнюю копию из (.+)\.$/,'Installed in $1. Close the room and open Noctra.exe there. To roll back, run the previous copy in $2.')
+  .replace(/^Загружено треков · /,'Tracks loaded · ').replace(/^Добавлено треков · /,'Tracks added · ')
+}
+function trackLabel(track){
+ if(locale!=='en')return track.label
+ const parts=track.label.split(' · ')
+ parts[0]=ui(parts[0]).replace(/^Дорожка (\d+)$/,'Track $1')
+ if(parts.length>1)parts[parts.length-1]=parts.at(-1).replace(/^(\d+) кан\.$/,'$1 ch.')
+ return parts.join(' · ')
+}
 let room=params.get('room'),ip,s={},offset=0,ping=0,stream,rec,abort,localURL,drag=false,locked=false,media,liveGen,stamp,firstAt,es
-const note=t=>$('notice').textContent=t
+const note=t=>$('notice').textContent=serverText(t)
 window.onunhandledrejection=e=>note(e.reason.message)
 
 const root=document.body,g=$('sky').getContext('2d')
@@ -764,12 +840,12 @@ async function profileProof(){
 }
 async function updateRequest(request){
  const response=await fetch(api('updates'),{method:'POST',headers,body:JSON.stringify(request),redirect:'error'})
- if(!response.ok)throw Error(await response.text())
- return response.json()
+ if(!response.ok)throw Error(serverText(await response.text()))
+ const result=await response.json();result.message=serverText(result.message);return result
 }
 async function checkUpdate(){
  const button=$('installUpdate'),status=$('updateStatus')
- button.hidden=true;$('checkUpdate').disabled=true;status.textContent='Проверяю GitHub…'
+ button.hidden=true;$('checkUpdate').disabled=true;status.textContent=ui('Проверяю GitHub…')
  try{
   const result=await updateRequest({action:'check'})
   localStorage.lastNoctraCheck=Date.now()
@@ -777,8 +853,8 @@ async function checkUpdate(){
   button.hidden=!result.token
   if(result.token)warning(result.message)
   button.onclick=async()=>{
-   if(!confirm('Скачать и установить Noctra v'+result.v+' в отдельную папку? Текущая копия останется доступна для отката.'))return
-   button.hidden=true;$('checkUpdate').disabled=true;status.textContent='Загружаю и проверяю подпись…'
+   if(!confirm(ui('Скачать и установить Noctra v')+result.v+ui(' в отдельную папку? Текущая копия останется доступна для отката.')))return
+   button.hidden=true;$('checkUpdate').disabled=true;status.textContent=ui('Загружаю и проверяю подпись…')
    try{status.textContent=(await updateRequest({v:result.v,token:result.token,confirm:true})).message}
    catch(e){status.textContent=e.message}
    finally{$('checkUpdate').disabled=false}
@@ -795,7 +871,7 @@ async function post(p,d={}){
  const version=resetVersion
  const r=await fetch(api(p),{method:'POST',headers,body:JSON.stringify(d)})
  if(version!==resetVersion&&p!=='reset')return
- if(!r.ok)throw Error(await r.text()||'Не удалось выполнить действие')
+ if(!r.ok)throw Error(serverText(await r.text())||ui('Не удалось выполнить действие'))
  if(p==='next'||p==='url'){const body=await r.text();if(body&&version===resetVersion)await prepareTV(JSON.parse(body))}
 }
 let network
@@ -818,9 +894,9 @@ async function refreshNetworks(){
  for(const option of document.querySelectorAll('[name=network]')){
   option.checked=option.value===pick
   option.disabled=!!network&&option.value!==network
-  $(option.value).textContent=option.value==='fx'?(data.networks.fx?'Гостевая ссылка · до 12 ч. Видео и чат проходят через fxTunnel.':'Установи fxTunnel. Если потребуется вход, поможем подключиться.'):option.value==='funnel'?(data.networks.funnel?'Друзьям нужен только браузер. У кого есть ссылка, тот может смотреть. При выходе туннель закроется.':'Установи Tailscale только на ПК ведущего'):data.networks[option.value]?'Адаптер найден · '+data.networks[option.value]:'Адаптер не найден'
+  $(option.value).textContent=option.value==='fx'?(data.networks.fx?ui('Гостевая ссылка · до 12 ч. Видео и чат проходят через fxTunnel.'):ui('Установи fxTunnel. Если потребуется вход, поможем подключиться.')):option.value==='funnel'?(data.networks.funnel?ui('Друзьям нужен только браузер. У кого есть ссылка, тот может смотреть. При выходе туннель закроется.'):ui('Установи Tailscale только на ПК ведущего')):data.networks[option.value]?ui('Адаптер найден · ')+data.networks[option.value]:ui('Адаптер не найден')
  }
- $('netError').textContent=network?'Для смены сети перезапусти зал.':''
+ $('netError').textContent=network?ui('Для смены сети перезапусти зал.'):''
 }
 $('refreshNet').onclick=refreshNetworks
 $('net').onchange=()=>{$('fxRetry').hidden=true;$('netError').textContent=''}
@@ -837,7 +913,7 @@ if(host){
    const r=await fetch(api('settings')+'&'+q,{method:'POST',headers})
    if(!r.ok)throw Error()
    prefs.close()
-  }catch{$('saveStatus').textContent='Не удалось сохранить настройки сети. Проверь соединение и лимит.'}
+  }catch{$('saveStatus').textContent=ui('Не удалось сохранить настройки сети. Проверь соединение и лимит.')}
  })
 }
 $('guestCode').hidden=!needPass||!!host
@@ -847,7 +923,7 @@ $('passOn').onchange=()=>{
  if($('passOn').checked)$('passValue').focus()
  else $('passValue').value=''
 }
-if(!room)note('Открой действующую ссылку из окна сервера или попроси приглашение.')
+if(!room)note(ui('Открой действующую ссылку из окна сервера или попроси приглашение.'))
 else{$('nick').value=localStorage.zalName||'';$('welcome').showModal()}
 $('welcome').oncancel=e=>e.preventDefault()
 function askFx(){
@@ -855,21 +931,21 @@ function askFx(){
  const cancel=new AbortController()
  const clear=()=>{page.hidden=code.hidden=true;page.removeAttribute('href');code.textContent=''}
  clear()
- $('fxTitle').textContent='Войти в fxTunnel?'
- $('fxInfo').textContent='Noctra запустит fxTunnel CLI. Скопируй код из окна поверх браузера и подтверди вход на сайте. Клиент запомнит аккаунт на этом ПК, а Noctra повторит подключение.'
+ $('fxTitle').textContent=ui('Войти в fxTunnel?')
+ $('fxInfo').textContent=ui('Noctra запустит fxTunnel CLI. Скопируй код из окна поверх браузера и подтверди вход на сайте. Клиент запомнит аккаунт на этом ПК, а Noctra повторит подключение.')
  yes.hidden=false
- no.textContent='Нет'
+ no.textContent=ui('Нет')
  return new Promise(resolve=>{
   let success=false
   dialog.onclose=()=>{cancel.abort();clear();resolve(success)}
   no.onclick=()=>dialog.close()
   yes.onclick=async()=>{
    yes.hidden=true
-   no.textContent='Отмена'
-   $('fxTitle').textContent='Вход в fxTunnel'
-   $('fxInfo').textContent='Получаем код…'
+   no.textContent=ui('Отмена')
+   $('fxTitle').textContent=ui('Вход в fxTunnel')
+   $('fxInfo').textContent=ui('Получаем код…')
    const tab=window.open('about:blank','_blank')
-   if(tab){tab.opener=null;tab.document.body.textContent='Подключаемся к fxTunnel…'}
+   if(tab){tab.opener=null;tab.document.body.textContent=ui('Подключаемся к fxTunnel…')}
    let opened=false
    try{
     const r=await fetch(api('fx-login'),{method:'POST',headers:{...headers,'X-Confirm':'login'},signal:cancel.signal})
@@ -885,22 +961,22 @@ function askFx(){
      for(const line of lines){
       const data=JSON.parse(line)
       if(data.success){success=true;dialog.close();return}
-      if(data.error){$('fxInfo').textContent=data.error;return}
+      if(data.error){$('fxInfo').textContent=serverText(data.error);return}
       if(data.url&&data.code){
        page.href=data.url
        code.textContent=data.code
        code.hidden=page.hidden=false
-       $('fxInfo').textContent='Вставь этот код на сайте fxTunnel и нажми Authorize CLI. Не сообщай его другим. После подтверждения зал откроется автоматически.'
+       $('fxInfo').textContent=ui('Вставь этот код на сайте fxTunnel и нажми Authorize CLI. Не сообщай его другим. После подтверждения зал откроется автоматически.')
        if(tab&&!tab.closed){tab.location.replace(data.url);opened=true}
       }
      }
     }
     throw Error()
    }catch{
-    if(!cancel.signal.aborted)$('fxInfo').textContent='Не удалось начать вход. Проверь подключение и повтори попытку.'
+    if(!cancel.signal.aborted)$('fxInfo').textContent=ui('Не удалось начать вход. Проверь подключение и повтори попытку.')
    }finally{
     if(!opened&&tab&&!tab.closed)tab.close()
-    if(!success&&!cancel.signal.aborted){clear();no.textContent='Закрыть'}
+    if(!success&&!cancel.signal.aborted){clear();no.textContent=ui('Закрыть')}
    }
   }
   dialog.showModal()
@@ -915,17 +991,17 @@ $('join').onsubmit=async e=>{
  if(!name)return
  if(!host){
   const pin=needPass?$('guestPin').value:''
-  if(needPass&&!pin){$('pinStatus').textContent='Введи пароль зала.';return}
+  if(needPass&&!pin){$('pinStatus').textContent=ui('Введи пароль зала.');return}
   try{
    const r=await fetch(api('entry'),{method:'POST',headers:{'X-Room':room,'X-Pin':encodeURIComponent(pin),'X-Noctra-Profile':await profileProof(),'X-Noctra-Name':encodeURIComponent(name)},redirect:'error'})
    if(!r.ok){
     if(r.status===401)needPass=true
     $('guestCode').hidden=false;$('guestPin').hidden=!needPass
-    $('pinStatus').textContent=r.status===429?'Слишком много попыток. Подожди минуту.':r.status===503?'Зал заполнен. Попробуй позже.':r.status===401?'Нужен правильный пароль зала.':'Попроси новую ссылку у ведущего.'
+    $('pinStatus').textContent=r.status===429?ui('Слишком много попыток. Подожди минуту.'):r.status===503?ui('Зал заполнен. Попробуй позже.'):r.status===401?ui('Нужен правильный пароль зала.'):ui('Попроси новую ссылку у ведущего.')
     return
    }
    $('guestPin').value=''
-  }catch{$('guestCode').hidden=false;$('guestPin').hidden=!needPass;$('pinStatus').textContent='Нет связи с залом.';return}
+  }catch{$('guestCode').hidden=false;$('guestPin').hidden=!needPass;$('pinStatus').textContent=ui('Нет связи с залом.');return}
  }
  if(host){
   if($('join').querySelector('.primary').disabled)return
@@ -933,16 +1009,16 @@ $('join').onsubmit=async e=>{
   network=document.querySelector('[name=network]:checked').value
   const btn=$('join').querySelector('.primary')
   const password=$('passOn').checked?$('passValue').value:''
-  if($('passOn').checked&&!password.trim()){$('netError').textContent='Введи пароль или выключи его.';$('passValue').focus();return}
+  if($('passOn').checked&&!password.trim()){$('netError').textContent=ui('Введи пароль или выключи его.');$('passValue').focus();return}
   btn.disabled=true
   $('passOn').disabled=$('passValue').disabled=true
   $('approve').hidden=true
-  $('netError').textContent=network==='fx'?'Подключаю fxTunnel…':network==='funnel'?'Проверяю Tailscale…':''
+  $('netError').textContent=network==='fx'?ui('Подключаю fxTunnel…'):network==='funnel'?ui('Проверяю Tailscale…'):''
   const poll=network==='funnel'?setInterval(async()=>{
    try{
     const d=await (await fetch('/progress',{headers})).json()
     if(!btn.disabled)return
-    if(d.progress)$('netError').textContent=d.progress
+    if(d.progress)$('netError').textContent=serverText(d.progress)
     if(d.approval&&new URL(d.approval).origin==='https://login.tailscale.com'){
      $('approve').href=d.approval;$('approve').hidden=false
     }
@@ -956,43 +1032,43 @@ $('join').onsubmit=async e=>{
     $('netError').textContent=''
     if(!await askFx()){
      $('fxRetry').hidden=false
-     $('netError').textContent='Вход не выполнен. Можно выбрать другой способ подключения.'
+     $('netError').textContent=ui('Вход не выполнен. Можно выбрать другой способ подключения.')
      return
     }
-    $('netError').textContent='Вход подтверждён. Подключаю fxTunnel…'
+    $('netError').textContent=ui('Вход подтверждён. Подключаю fxTunnel…')
     r=await connect()
    }
-   if(!r.ok){$('fxRetry').hidden=!r.headers.has('X-Fx-Login');$('netError').textContent=await r.text();return}
+   if(!r.ok){$('fxRetry').hidden=!r.headers.has('X-Fx-Login');$('netError').textContent=serverText(await r.text());return}
    ip=await r.text();protectedRoom=protectedRoom||!!password;$('passValue').value=''
-   $('invite').textContent='Ссылка · '+netName()
-  }catch{$('netError').textContent='Проверь, запущен ли сервер.';return}
+   $('invite').textContent=ui('Ссылка · ')+netName()
+  }catch{$('netError').textContent=ui('Проверь, запущен ли сервер.');return}
   finally{clearInterval(poll);btn.disabled=false;$('passOn').disabled=$('passValue').disabled=false}
  }
  localStorage.zalName=name;$('welcome').close()
  if(host){
   $('invite').hidden=$('tools').hidden=false
-  $('hint').textContent='Выбери фильм или покажи вкладку со звуком'
+  $('hint').textContent=ui('Выбери фильм или покажи вкладку со звуком')
 
  }
  es=new EventSource(api('events')+(host?'&name='+encodeURIComponent(name):''))
- es.onopen=()=>{ $('status').textContent='● В зале';if(host)post('hello');measure() }
- es.onerror=()=>{closePeers();warning('Связь прервана · подключаемся…');$('status').textContent='Связь прервана';if(es.readyState===2)note('Проверь ссылку. После перезапуска нужно новое приглашение.')}
+ es.onopen=()=>{ $('status').textContent=ui('● В зале');if(host)post('hello');measure() }
+ es.onerror=()=>{closePeers();warning(ui('Связь прервана · подключаемся…'));$('status').textContent=ui('Связь прервана');if(es.readyState===2)note(ui('Проверь ссылку. После перезапуска нужно новое приглашение.'))}
  const on=(t,f)=>es.addEventListener(t,e=>f(JSON.parse(e.data)))
  on('rtc',rtcMessage)
  on('mix',value=>{shuffled=value})
  on('showEnd',kind=>{
-  const msg=kind==='radio'?'Диджей ушёл за чаем. Чат ещё в эфире!':kind==='movie'?'Титры закончились. Теперь ваша очередь спорить о концовке!':'Антракт! Самое время проверить, что в холодильнике.'
+  const msg=kind==='radio'?ui('Диджей ушёл за чаем. Чат ещё в эфире!'):kind==='movie'?ui('Титры закончились. Теперь ваша очередь спорить о концовке!'):ui('Антракт! Самое время проверить, что в холодильнике.')
   warning(msg);endTipUntil=Date.now()+4500
  })
  on('sessionEnd',goodbye)
  on('offline',message=>{if(host){$('invite').disabled=true;note(message)}})
  on('warning',warning);on('unrecord',unrecord);on('queue',renderQueue);on('state',apply);on('record',record)
  on('people',list=>{
-  $('count').textContent='В зале · '+list.length
+  $('count').textContent=ui('В зале · ')+list.length
   $('people').replaceChildren(...list.map(x=>{
    const row=document.createElement('div'),name=document.createElement('b'),ms=document.createElement('small')
    row.className='peerLine';name.textContent=x.name+(x.admin?' ★':'')
-   ms.textContent=x.ms===null?'Нет связи':x.ms===undefined?'Замер…':x.ms+' мс'
+   ms.textContent=x.ms===null?ui('Нет связи'):x.ms===undefined?ui('Замер…'):x.ms+ui(' мс')
    row.append(name,signalBars(x.level),ms)
    return row
   }))
@@ -1012,20 +1088,20 @@ function goodbye(kind){
  es.close()
  for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close()
  apply({mode:'empty',rev:s.rev+1,t:0,at:Date.now(),reset:true,radio:false})
- const text=kind==='radio'?['Диджей ушёл спать.','Он клялся, что включит ещё один трек.']:
-  [['Попкорн доеден.','Даже тот, что застрял между подушками.'],
-   ['Сцены после титров нет.','Мы проверили. Можно идти за чаем.'],
-   ['Киномеханик сбежал.','Говорит, завтра рано вставать.']][Math.floor(Math.random()*3)]
+ const text=kind==='radio'?[ui('Диджей ушёл спать.'),ui('Он клялся, что включит ещё один трек.')]:
+  [[ui('Попкорн доеден.'),ui('Даже тот, что застрял между подушками.')],
+   [ui('Сцены после титров нет.'),ui('Мы проверили. Можно идти за чаем.')],
+   [ui('Киномеханик сбежал.'),ui('Говорит, завтра рано вставать.')]][Math.floor(Math.random()*3)]
  document.body.classList.add('sessionOver')
  const empty=$('empty')
- empty.querySelector('small').textContent='Сеанс завершён'
+ empty.querySelector('small').textContent=ui('Сеанс завершён')
  empty.querySelector('h1').textContent=text[0]
  $('hint').textContent=text[1]
  const next=document.createElement('p')
- next.textContent='Ведущий закрыл зал. Для следующего сеанса попроси новую ссылку.'
+ next.textContent=ui('Ведущий закрыл зал. Для следующего сеанса попроси новую ссылку.')
  $('hint').after(next)
- $('status').textContent='Зал закрыт'
- $('count').textContent='Сеанс завершён'
+ $('status').textContent=ui('Зал закрыт')
+ $('count').textContent=ui('Сеанс завершён')
  $('msgs').querySelector(':scope > small')?.remove()
  if(!$('msgs').childElementCount){
   $('side').hidden=$('toggle').hidden=true
@@ -1033,16 +1109,16 @@ function goodbye(kind){
  }
  for(const key of ['people','chat','queueButton','controls','netTip','transport','notice','source'])$(key).hidden=true
 }
+/* playback helpers */
 let endTipUntil=0,tipUntil=0,tipTimer,measuring=false,baseline=0,lastDelay=0,probeFailures=0
 const {menuRates,adaptiveRates}=JSON.parse($('rate').dataset.rates)
 for(const rate of menuRates){
- const label=rate+' Мбит/с · '+(rate===3?'720p':'1080p')
- $('rate').add(new Option('Файл · '+(rate?label:'Оригинал'),rate))
- $('quality').add(new Option('Эфир · '+(rate?label:'Исходное разрешение'),rate))
+ const label=rate+ui(' Мбит/с · ')+(rate===3?'720p':'1080p')
+ $('rate').add(new Option(ui('Файл · ')+(rate?label:ui('Оригинал')),rate))
+ $('quality').add(new Option(ui('Эфир · ')+(rate?label:ui('Исходное разрешение')),rate))
 }
 $('quality').value='8'
-const lowerRate=rate=>adaptiveRates.filter(x=>x<rate).at(-1)||0
-let badUntil=0,localRate=0,lastRecovery=0,progressAt=0,lastPosition=-1,retries=0,holdSince=0
+let liveMeter,nativeSample,congested=0,lastPressure=0,badUntil=0,localRate=0,lastRecovery=0,progressAt=0,lastPosition=-1,retries=0,holdSince=0
 let lastJump=0,lastSmooth=0,loadStarted=0,liveLimit=0,healthyAt=0,waitingSince=0
 function buffers(){
  const worst=probes.reduce((n,p)=>Math.max(n,p.rtt),0)
@@ -1052,6 +1128,7 @@ function buffers(){
 }
 const targetTime=()=>s.t+(s.playing?Math.max(0,Date.now()+offset-s.at)/1000:0)
 function warning(msg){
+ msg=serverText(msg)
  if(!msg||sessionOver||Date.now()<endTipUntil)return
  const now=Date.now()
  if(now<tipUntil&&$('netTip').textContent===msg)return
@@ -1062,7 +1139,7 @@ function warning(msg){
 function signalBars(n){
  const icon=document.createElement('span')
  icon.className='bars'
- icon.title=['Нет данных','Слабая связь','Средняя связь','Хорошая связь','Отличная связь'][n]
+ icon.title=[ui('Нет данных'),ui('Слабая связь'),ui('Средняя связь'),ui('Хорошая связь'),ui('Отличная связь')][n]
  icon.setAttribute('aria-label',icon.title)
  icon.setAttribute('role','img')
  icon.style.color=['#989cac','#ff8276','#ffc166','#afd978','#5cdeae'][n]
@@ -1089,24 +1166,25 @@ async function measure(){
   if(sessionOver)return
   if(!Number.isFinite(t))throw Error()
   ping=b-a
-  probes.push({rtt:ping,shift:t-(a+b)/2});if(probes.length>6)probes.shift()
-  offset=probes.reduce((x,y)=>x.rtt<=y.rtt?x:y).shift
+  probes.push({rtt:ping,shift:t-(a+b)/2});if(probes.length>14)probes.shift()
+  offset=clockShift(probes,offset)
   baseline=baseline?Math.min(baseline*1.012,ping||1):ping||1
   const loaded=(s.playing||s.mode==='live')&&ping>baseline*2.2+65
+  congested=loaded?congested+1:Math.max(0,congested-1)
   if(loaded||ping>=220||probeFailures||lastDelay&&Math.abs(lastDelay-ping)>110){
    badUntil=b+16000
-   warning(loaded?'Возможна перегрузка канала · '+ping+' мс':ping>=220?'Высокий пинг · '+ping+' мс':'Нестабильное соединение')
+   warning(loaded?ui('Возможна перегрузка канала · ')+ping+ui(' мс'):ping>=220?ui('Высокий пинг · ')+ping+ui(' мс'):ui('Нестабильное соединение'))
   }
   const jump=lastDelay?Math.abs(lastDelay-ping):0
   missedSample=probeFailures>0
   const level=missedSample||ping>=350||jump>=180?1:ping>=180||jump>=90?2:ping>=90||jump>=45?3:4
   probeFailures=0;lastDelay=ping
-  $('status').replaceChildren(signalBars(level),' '+ping+' мс')
+  $('status').replaceChildren(signalBars(level),' '+ping+ui(' мс'))
  }catch{
   if(sessionOver)return
   probeFailures++;badUntil=Date.now()+18000
-  $('status').replaceChildren(signalBars(0),' Нет ответа')
-  warning('Нет ответа от зала · '+probeFailures)
+  $('status').replaceChildren(signalBars(0),ui(' Нет ответа'))
+  warning(ui('Нет ответа от зала · ')+probeFailures)
  }finally{measuring=false}
 }
 function loading(on){
@@ -1115,29 +1193,58 @@ function loading(on){
  if(Date.now()-waitingSince>350)$('loading').hidden=false
 }
 v.addEventListener('playing',()=>loading(false))
+v.addEventListener('seeking',()=>{nativeSample=null})
 v.addEventListener('waiting',()=>{if(s.playing||s.mode==='live')loading(true)})
-function refreshVideo(reduce=false){
+function refreshVideo(reduce=false,mbps=0){
  const now=Date.now()
  if(!['url','file'].includes(s.mode)||locked)return
  if(reduce&&!host&&s.mode==='file'&&!s.radio&&s.duration){
   const prev=localRate||s.rate||s.bitrate||8
-  const next=lowerRate(prev)
+  const next=chooseStep(adaptiveRates,prev,mbps)
   if(next){
-   localRate=next;forcedEncode=s.convert=true
-   warning('Только у тебя · '+next+' Мбит/с')
+   localRate=next;forcedEncode=s.convert=true;lastPressure=now;congested=0
+   warning(ui('Только у тебя · ')+next+ui(' Мбит/с'))
   }
  }
  progressAt=lastRecovery=loadStarted=now;healthyAt=0
  const pos=Math.min(s.duration||Infinity,targetTime())
- if(s.convert)seekStream(Math.min(s.duration-.1,pos+(s.playing&&!host?Math.min(2.6,1.05+ping/300):0)))
+ if(s.convert)seekStream(Math.min(s.duration-.1,pos+(s.playing&&!host?Math.min(3.2,(reduce?2.05:1.05)+ping/300):0)))
  else{
   closeFileStream();base=0;v.src=s.mode==='file'?api('video')+'&rev='+s.rev+'&audio='+audioIndex:s.src
   v.load()
  }
 }
+function nowUnderLoad(){return congested>0||Date.now()<badUntil}
+// Native (range) playback does not expose a reader. Estimate delivery from
+// growth of the contiguous time range and the file's average bitrate. Discard
+// seeks and gaps rather than treating a seek as an increase in bandwidth.
+function movieSpeed(now){
+ if(fileStream)return fileStream.meter.speed(performance.now())
+ if(s.convert||!s.bitrate||v.readyState<1||v.seeking){nativeSample=null;return 0}
+ const end=v.currentTime+bufferedAt(v.currentTime)
+ if(!nativeSample||end<nativeSample.end||now-nativeSample.at>3200){
+  nativeSample={at:now,end};return 0
+ }
+ const seconds=(now-nativeSample.at)/1000
+ return seconds>=1.3?s.bitrate*(end-nativeSample.end)/seconds:0
+}
+function starved(now){
+ if(host||s.radio||s.mode!=='file'||!s.playing||!s.duration||locked||v.seeking)return false
+ const rate=localRate||s.rate||s.bitrate
+ const mbps=movieSpeed(now)
+ if(rate<=adaptiveRates[0]||!rate||now-loadStarted<1500||now-lastRecovery<4200)return false
+ if(!(mbps>0)||mbps>=rate*.88)return false
+ const ahead=bufferedAt(v.currentTime)
+ // Only switch if we are actually running out of playable frames. In
+ // particular do not interrupt a low-complexity scene with a growing buffer.
+ const slowStart=mbps<rate*.65&&now-loadStarted<4300&&ahead<1.3&&(v.paused||ahead<.6)
+ if((!slowStart&&(ahead>.85||targetTime()-elapsed()+.18<ahead))||targetTime()>=s.duration-2)return false
+ refreshVideo(true,mbps);return true
+}
 function recover(){
  if(locked||s.mode==='empty'||!s.mode||s.mode==='live'&&s.src===id)return loading(false)
  const now=Date.now(),active=s.playing||s.mode==='live'
+ if(starved(now))return
  const advancing=v.currentTime>lastPosition+.015&&!v.seeking&&!v.paused
  if(advancing){if(retries)note('');progressAt=now;retries=0;holdSince=0;$('retryStream').hidden=true}
  lastPosition=v.currentTime
@@ -1152,7 +1259,7 @@ function recover(){
  }
  retries++;lastRecovery=progressAt=now
  if(s.mode==='live')reconnectLive(true)
- else refreshVideo(true)
+ else refreshVideo(true,fileStream?.meter.speed(performance.now()))
 }
 $('retryStream').onclick=()=>{
  $('retryStream').hidden=true;retries=0
@@ -1170,13 +1277,14 @@ function liveFailure(signal){
 }
 function reconnectLive(reduce){
  abort?.abort()
- if(reduce)liveLimit=lowerRate(liveLimit||s.liveRate||Infinity)||adaptiveRates[0]
+ if(reduce)liveLimit=chooseStep(adaptiveRates,liveLimit||s.liveRate||Infinity,liveMeter?.speed(performance.now()))||adaptiveRates[0]
  liveGen=0;stamp=0;progressAt=Date.now()
  abort=new AbortController();watch(abort.signal)
 }
 function resetRecovery(){
+ nativeSample=null;liveMeter=null
  progressAt=loadStarted=Date.now()
- lastRecovery=lastJump=healthyAt=holdSince=liveLimit=retries=0;lastPosition=-1
+ lastPressure=congested=lastRecovery=lastJump=healthyAt=holdSince=liveLimit=retries=0;lastPosition=-1
  $('retryStream').hidden=true;loading(false)
 }
 setInterval(recover,300)
@@ -1190,15 +1298,15 @@ $('invite').onclick=async()=>{
    if(data.ip!==ip)throw Error()
    const link=ip+'/#room='+room+'&fx=1'+(data.protected?'&locked=1':'')
    $('fxAddress').value=link
-   $('inviteCode').textContent=data.protected?'Передай пароль отдельно.':'Без пароля · вход по ссылке'
+   $('inviteCode').textContent=data.protected?ui('Передай пароль отдельно.'):ui('Без пароля · вход по ссылке')
    $('shareFx').showModal()
-   try{await navigator.clipboard.writeText(link);$('linkStatus').textContent='Ссылка скопирована.'}
-   catch{$('linkStatus').textContent='Скопируй гостевую ссылку';$('fxAddress').select()}
-  }catch{note('Туннель недоступен. Проверь подключение.')}
+   try{await navigator.clipboard.writeText(link);$('linkStatus').textContent=ui('Ссылка скопирована.')}
+   catch{$('linkStatus').textContent=ui('Скопируй гостевую ссылку');$('fxAddress').select()}
+  }catch{note(ui('Туннель недоступен. Проверь подключение.'))}
   return
  }
  const url=(network==='funnel'?ip:'http://'+ip+':'+location.port)+'/#room='+room+(protectedRoom?'&locked=1':'')
- try{await navigator.clipboard.writeText(url);note(network==='funnel'?'HTTPS-ссылка скопирована. Друзьям нужен только браузер.':'Ссылка скопирована. Отправь её друзьям в Radmin VPN.')}catch{prompt('Приглашение',url)}
+ try{await navigator.clipboard.writeText(url);note(network==='funnel'?ui('HTTPS-ссылка скопирована. Друзьям нужен только браузер.'):ui('Ссылка скопирована. Отправь её друзьям в Radmin VPN.'))}catch{prompt(ui('Приглашение'),url)}
 }
 const pending=new Map()
 function message(m){
@@ -1215,28 +1323,28 @@ $('chat').onsubmit=async e=>{
  e.preventDefault()
  const text=$('msg').value.trim();if(!text)return
  const mid=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),el=message({name:localStorage.zalName,text}),mark=document.createElement('small')
- mark.textContent=' · отправка…';el.querySelector('b').append(mark)
+ mark.textContent=ui(' · отправка…');el.querySelector('b').append(mark)
  pending.set(mid,el);$('msg').value=''
- try{await post('chat',{text,mid});mark.textContent=' · принято'}
- catch{pending.delete(mid);mark.textContent=' · не доставлено';mark.style.color='#ffa08a'}
+ try{await post('chat',{text,mid});mark.textContent=ui(' · принято')}
+ catch{pending.delete(mid);mark.textContent=ui(' · не доставлено');mark.style.color='#ffa08a'}
 }
 
 function toggleChat(hide){
  document.body.classList.toggle('closed',hide)
- $('toggle').textContent=hide?'Чат':'Скрыть чат'
+ $('toggle').textContent=hide?ui('Чат'):ui('Скрыть чат')
  localStorage.hideChat=hide?'1':'0'
 }
 toggleChat(localStorage.hideChat==='1')
 $('toggle').onclick=()=>toggleChat(!document.body.classList.contains('closed'))
 async function openFile(data={}){
- note('Открываю фильм…')
+ note(ui('Открываю фильм…'))
  $('pick').disabled=true
  try{await post('open',data);note('')}catch(e){note(e.message)}finally{$('pick').disabled=false}
 }
 $('pick').onclick=()=>openFile()
 $('compat').onclick=()=>openFile({compat:true})
 $('pathBtn').onclick=()=>{
- const path=prompt('Путь к видео на этом ПК, можно в кавычках')
+ const path=prompt(ui('Путь к видео на этом ПК, можно в кавычках'))
  if(path?.trim())openFile({path})
 }
 const address=$('address'),web=$('web')
@@ -1247,19 +1355,19 @@ function inspectLink(){
  let path=''
  try{path=new URL(address.value).pathname}catch{}
  const file=/\.(mp4|webm|m4v|mov)$/i.test(path)
- $('go').textContent=file?'Включить в зале':'Найти плеер и серии'
- $('webHint').textContent=file?'Все участники получат ссылку на видео.':'Открою сайт в соседней вкладке. Найденные сезоны и серии появятся под экраном. Для эфира потребуется выбрать вкладку со звуком.'
+ $('go').textContent=file?ui('Включить в зале'):ui('Найти плеер и серии')
+ $('webHint').textContent=file?ui('Все участники получат ссылку на видео.'):ui('Открою сайт в соседней вкладке. Найденные сезоны и серии появятся под экраном. Для эфира потребуется выбрать вкладку со звуком.')
  if(nativeFirefox&&!file){
-  $('go').textContent='Открыть сайт в Firefox'
-  $('webHint').textContent='Выбор серии доступен на сайте. Для автопоиска используй Chrome или Edge.'
+  $('go').textContent=ui('Открыть сайт в Firefox')
+  $('webHint').textContent=ui('Выбор серии доступен на сайте. Для автопоиска используй Chrome или Edge.')
  }
  if(!nativeFirefox&&/^https:\/\/(?:[\w-]+\.)*(hdrezka|rezka)\./i.test(address.value)){
-  $('go').textContent='Открыть плеер HDrezka'
-  $('webHint').textContent='Сезон и серию выбирает ведущий. Друзья увидят трансляцию вкладки.'
+  $('go').textContent=ui('Открыть плеер HDrezka')
+  $('webHint').textContent=ui('Сезон и серию выбирает ведущий. Друзья увидят трансляцию вкладки.')
  }
  const yt=youtubeUrl(address.value)
  $('queueLink').hidden=!yt&&!file
- if(yt){$('go').textContent='Включить YouTube в зале';$('webHint').textContent='Откроется вкладка NOCTRA TV только у тебя. Передай её в эфир со звуком.'}
+ if(yt){$('go').textContent=ui('Включить YouTube в зале');$('webHint').textContent=ui('Откроется вкладка NOCTRA TV только у тебя. Передай её в эфир со звуком.')}
  $('asVideo').hidden=yt||file||!path||/\.html?$/i.test(path)
  return file
 }
@@ -1269,7 +1377,7 @@ $('cancelWeb').onclick=()=>web.close()
 const panel=$('source')
 async function website(action,value,url){
  const r=await fetch(api('site'),{method:'POST',headers,body:JSON.stringify({action,value,url})})
- if(!r.ok)throw Error(await r.text()||'Не удалось открыть сайт. Используй обычную вкладку.')
+ if(!r.ok)throw Error(serverText(await r.text())||ui('Не удалось открыть сайт. Используй обычную вкладку.'))
  return r.json()
 }
 let serialUrl,scanVersion=0,focusedSite=false
@@ -1280,7 +1388,7 @@ async function scan(action='scan',value){
  for(const key of sourceControls)$(key).disabled=true
  if(action==='open')for(const key of ['season','episode','playerOnly'])$(key).hidden=true
  panel.hidden=false;panel.scrollIntoView({block:'nearest'})
- $('sourceTitle').textContent=action==='open'?'Открываю страницу…':'Ищу плеер…'
+ $('sourceTitle').textContent=action==='open'?ui('Открываю страницу…'):ui('Ищу плеер…')
  try{
   let data=await website(action,value,serialUrl)
   if(!data.rezka&&['season','episode'].includes(action)){
@@ -1290,20 +1398,20 @@ async function scan(action='scan',value){
   if(version!==scanVersion)return;panel.scrollIntoView({block:'nearest'})
   focusedSite=!!data.focused
   $('playerOnly').hidden=!data.rezka||(!data.video&&!focusedSite)
-  $('playerOnly').textContent=focusedSite?'Вернуть страницу':'Только плеер'
+  $('playerOnly').textContent=focusedSite?ui('Вернуть страницу'):ui('Только плеер')
   $('sourceTitle').textContent=data.title||new URL(serialUrl).hostname
   for(const key of ['season','episode']){
    const list=data[key+'s'],el=$(key),old=el.value
-   el.replaceChildren(new Option(key==='season'?'Сезон':'Серия',''),...list.map(n=>new Option((key==='season'?'Сезон ':'Серия ')+n,n)))
+   el.replaceChildren(new Option(key==='season'?ui('Сезон'):ui('Серия'),''),...list.map(n=>new Option((key==='season'?ui('Сезон '):ui('Серия '))+n,n)))
    if(list.includes(data[key]))el.value=data[key]
    else if(list.includes(old)&&action!=='open'&&!(action==='season'&&key==='episode'))el.value=old
    el.hidden=!list.length
   }
-  $('sourceHelp').textContent=data.video?'Плеер найден. Нажми «В эфир» и выбери вкладку с сериалом и её звук.':'Если сайт просит подтверждение или плеер ещё не появился, нажми «К сайту», затем «Найти снова».'
-  if(data.rezka&&data.video)$('sourceHelp').textContent=(focusedSite?'Включён режим плеера. ':'')+'Через «К сайту» выбери озвучку и запусти серию. Нажми «В эфир» и выбери вкладку HDrezka со звуком.'
-  if(/^(410|404|403|500|502|503)\b/.test(data.title))$('sourceHelp').textContent='Сайт не отдал страницу с плеером. Проверь «К сайту». Если ссылка работает в твоём браузере, открой зал там и покажи вкладку со звуком.'
-  if(data.video&&!data.seasons.length&&!data.episodes.length)$('sourceHelp').textContent+=' Выбор серии доступен на самом сайте, если он предусмотрен.'
- }catch(e){if(version===scanVersion){$('sourceTitle').textContent='Проверь вкладку с сериалом';$('sourceHelp').textContent=e.message}}
+  $('sourceHelp').textContent=data.video?ui('Плеер найден. Нажми «В эфир» и выбери вкладку с сериалом и её звук.'):ui('Если сайт просит подтверждение или плеер ещё не появился, нажми «К сайту», затем «Найти снова».')
+  if(data.rezka&&data.video)$('sourceHelp').textContent=(focusedSite?ui('Включён режим плеера. '):'')+ui('Через «К сайту» выбери озвучку и запусти серию. Нажми «В эфир» и выбери вкладку HDrezka со звуком.')
+  if(/^(410|404|403|500|502|503)\b/.test(data.title))$('sourceHelp').textContent=ui('Сайт не отдал страницу с плеером. Проверь «К сайту». Если ссылка работает в твоём браузере, открой зал там и покажи вкладку со звуком.')
+  if(data.video&&!data.seasons.length&&!data.episodes.length)$('sourceHelp').textContent+=ui(' Выбор серии доступен на самом сайте, если он предусмотрен.')
+ }catch(e){if(version===scanVersion){$('sourceTitle').textContent=ui('Проверь вкладку с сериалом');$('sourceHelp').textContent=e.message}}
  finally{if(version===scanVersion)for(const key of sourceControls)$(key).disabled=false}
 }
 $('season').onchange=e=>e.target.value&&scan('season',e.target.value)
@@ -1319,13 +1427,13 @@ function openLink(direct,usual=false){
  let url
  try{url=new URL(address.value)}catch{}
  if(!url||url.protocol!=='https:'||url.username||url.password){
-  address.setCustomValidity('Вставь HTTPS-ссылку без логина и пароля.')
+  address.setCustomValidity(ui('Вставь HTTPS-ссылку без логина и пароля.'))
   address.reportValidity();return
  }
  web.close()
  if(direct||(!usual&&youtubeUrl(url.href)))return post('url',{src:url.href})
  if(!usual&&!nativeFirefox){serialUrl=url.href;return scan('open')}
- note('Нажми «Показать вкладку», выбери '+url.hostname+' и включи передачу звука вкладки.')
+ note(ui('Нажми «Показать вкладку», выбери ')+url.hostname+ui(' и включи передачу звука вкладки.'))
  window.open(url.href,'_blank','noopener,noreferrer')
 }
 $('asVideo').onclick=()=>openLink(true)
@@ -1333,7 +1441,7 @@ $('webForm').onsubmit=e=>{e.preventDefault();openLink(inspectLink())}
 $('stop').onclick=()=>post('clear')
 $('resetRoom').onclick=async()=>{
  if(!host)return
- if(items.length&&!confirm(s.radio?'Остановить музыку и очистить плейлист? Сохранённые файлы останутся на ПК.':'Остановить показ и очистить очередь? Зрители и чат останутся в зале.'))return
+ if(items.length&&!confirm(s.radio?ui('Остановить музыку и очистить плейлист? Сохранённые файлы останутся на ПК.'):ui('Остановить показ и очистить очередь? Зрители и чат останутся в зале.')))return
  $('resetRoom').disabled=true
  try{await post('reset')}catch(e){note(e.message)}finally{$('resetRoom').disabled=false}
 }
@@ -1386,7 +1494,7 @@ function placeChat(){
 }
 function chatOverlay(show){
  main.classList.toggle('noChat',!show)
- $('float').textContent=show?'Скрыть чат':'Чат'
+ $('float').textContent=show?ui('Скрыть чат'):ui('Чат')
  $('float').setAttribute('aria-pressed',String(show))
  localStorage.zalOverlay=show?'1':'0'
  if(show){placeChat();$('msgs').scrollTop=1e7}
@@ -1423,14 +1531,14 @@ document.addEventListener('fullscreenchange',()=>{
  if(host&&window.zalSyncWindow)window.zalSyncWindow().then(placeChat).catch(()=>{})
  main.classList.remove('idle')
  $('full').textContent=full?'⤢':'⛶'
- $('full').title=full?'Выйти из полного экрана (Esc)':'На весь экран (F)'
+ $('full').title=full?ui('Выйти из полного экрана (Esc)'):ui('На весь экран (F)')
  if(full){chatOverlay(localStorage.zalOverlay==='1');wake();requestAnimationFrame(placeChat)}
  else{clearTimeout(timerUI);moveChat=null}
  main.focus({preventScroll:true})
 })
 $('full').onclick=async()=>{
  try{if(isFull())await document.exitFullscreen();else await main.requestFullscreen({navigationUI:'hide'})}
- catch{note('Браузер не разрешил полноэкранный режим. Открой зал в отдельной вкладке Chrome или Edge.')}
+ catch{note(ui('Браузер не разрешил полноэкранный режим. Открой зал в отдельной вкладке Chrome или Edge.'))}
 }
 $('stage').ondblclick=e=>{if(!e.target.closest('button,input,label'))$('full').click()}
 const listPanel=$('listPanel'),qurl=$('qurl')
@@ -1577,7 +1685,7 @@ function songParts(track){
  if(!track)return []
  const raw=track.title.replace(/^YouTube · /,'').replace(/\.(mp3|wav|flac|m4a|ogg|opus|aac|aif|aiff|wma|weba|mp4|webm)$/i,'')
  const [first,...rest]=raw.split(/\s+[-–—]\s+/)
- return rest.length?[rest.join(' — '),first]:[raw||track.title,track.mode==='youtube'?'YouTube':track.mode==='file'?'Файл с ПК':'По ссылке']
+ return rest.length?[rest.join(' — '),first]:[raw||track.title,track.mode==='youtube'?'YouTube':track.mode==='file'?ui('Файл с ПК'):ui('По ссылке')]
 }
 function radioUI(){
  const active=!!s.radio,deck=active&&s.mode!=='live'
@@ -1589,19 +1697,19 @@ function radioUI(){
  $('mixPanel').hidden=!active
  $('radioFiles').hidden=!active||!host
  $('queueAdd').hidden=active||!host
- $('listHeading').textContent=active?'Управление плейлистом':'Очередь просмотра'
- $('unlock').textContent=active?'Включить звук':'Смотреть со звуком'
+ $('listHeading').textContent=active?ui('Управление плейлистом'):ui('Очередь просмотра')
+ $('unlock').textContent=active?ui('Включить звук'):ui('Смотреть со звуком')
  if(!active)return
  for(const el of ['radioPrev','radioStart','shuffle','repeat','mixShuffle','mixAdd','radioAdd','radioPlaylist'])$(el).hidden=!host
  const index=items.findIndex(i=>i.uid===s.trackId),track=items[Math.max(0,index)]
  const [name,artist]=songParts(track)
- $('trackName').textContent=name||'Музыка вместе'
- $('byline').textContent=artist||(host?'Добавь первый трек в плейлист':'Ведущий выбирает музыку')
- $('radioLine').textContent=index<0?(track?'Первый трек':'NOCTRA  /  MUSIC'):'Трек '+(index+1)+' из '+items.length
- $('musicStatus').textContent=s.playing?'Сейчас играет':index<0?'Музыкальный зал':'На паузе'
+ $('trackName').textContent=name||ui('Музыка вместе')
+ $('byline').textContent=artist||(host?ui('Добавь первый трек в плейлист'):ui('Ведущий выбирает музыку'))
+ $('radioLine').textContent=index<0?(track?ui('Первый трек'):'NOCTRA  /  MUSIC'):ui('Трек ')+(index+1)+ui(' из ')+items.length
+ $('musicStatus').textContent=s.playing?ui('Сейчас играет'):index<0?ui('Музыкальный зал'):ui('На паузе')
  $('radioCard').classList.toggle('playing',!!s.playing)
  $('musicPlay').disabled=!host&&index<0
- $('musicPlay').title=s.playing?'Пауза':!track?'Добавить музыку':'Воспроизвести'
+ $('musicPlay').title=s.playing?ui('Пауза'):!track?ui('Добавить музыку'):ui('Воспроизвести')
  $('musicPlay').setAttribute('aria-label',$('musicPlay').title)
  $('radioStart').disabled=$('saveList').disabled=!items.length
  $('radioPrev').disabled=index<0
@@ -1610,7 +1718,7 @@ function radioUI(){
  for(const id of ['shuffle','mixShuffle']){
   $(id).disabled=items.length<2
   $(id).setAttribute('aria-pressed',String(shuffled))
-  $(id).title=shuffled?'Вернуть исходный порядок':'Перемешать плейлист'
+  $(id).title=shuffled?ui('Вернуть исходный порядок'):ui('Перемешать плейлист')
  }
  $('repeat').setAttribute('aria-pressed',String(repeatList))
  if(deck)showCover(track?.title||'')
@@ -1631,7 +1739,7 @@ function renderMix(){
   thumbnails.disconnect();holder.replaceChildren()
   if(!s.radio)return
   const msg=document.createElement('p')
-  msg.textContent=host?'Нажми «+», чтобы добавить музыку':'Здесь появятся треки'
+  msg.textContent=host?ui('Нажми «+», чтобы добавить музыку'):ui('Здесь появятся треки')
   holder.append(msg)
   return
  }
@@ -1724,8 +1832,8 @@ async function radioRequest(action,config){
    await post('enqueue',config)
   }else{
    const res=await fetch(api('playlist'),{method:'POST',headers,body:JSON.stringify({action,config})})
-   const text=await res.text()
-   if(!res.ok)throw Error(text||'Действие недоступно.')
+   const text=serverText(await res.text())
+   if(!res.ok)throw Error(text||ui('Действие недоступно.'))
    if(res.status===204)return
    if(action==='save'){out.textContent=text;return}
   }
@@ -1742,7 +1850,7 @@ $('addLink').onsubmit=e=>{
  e.preventDefault()
  const src=$('musicUrl').value.trim().replace(/^"(.*)"$/,'$1'),label=$('musicLabel').value.trim()
  if(/^[a-z]:[\\/]/i.test(src))return radioRequest('path',{path:src,label})
- if(!/^https:\/\//i.test(src)){$('addStatus').textContent='Вставь HTTPS-ссылку или полный путь к файлу.';return}
+ if(!/^https:\/\//i.test(src)){$('addStatus').textContent=ui('Вставь HTTPS-ссылку или полный путь к файлу.');return}
  radioRequest('link',{src,label})
 }
 $('saveList').onclick=()=>radioRequest('save')
@@ -1757,10 +1865,10 @@ $('listFile').onchange=async e=>{
   const preview=cfg.tracks.map(t=>t.file||t.url||t.youtube)
   if(preview.some(x=>typeof x!=='string'||/[\r\n]/.test(x)))throw Error()
   $('importPreview').textContent=preview.join('\n')
-  $('confirmList').textContent='Загрузить · '+preview.length
+  $('confirmList').textContent=ui('Загрузить · ')+preview.length
   $('confirmList').onclick=()=>{$('importDialog').close();radioRequest('import',cfg)}
   $('importDialog').showModal()
- }catch{$('addStatus').textContent='Выбери плейлист JSON, сохранённый в Noctra.'}
+ }catch{$('addStatus').textContent=ui('Выбери плейлист JSON, сохранённый в Noctra.')}
 }
 $('cancelList').onclick=()=>$('importDialog').close()
 
@@ -1787,20 +1895,20 @@ function renderQueue(rows){
  items=rows
  radioUI();renderMix()
  $('tvNext').disabled=!items.length
- $('queueButton').textContent=(s.radio?'Плейлист · ':'Очередь · ')+rows.length
+ $('queueButton').textContent=(s.radio?ui('Плейлист · '):ui('Очередь · '))+rows.length
  $('nextItem').hidden=!host||!rows.length
- $('nextItem').textContent=s.radio?(s.trackId?'Следующий трек':'Воспроизвести'):s.mode==='empty'?'Запустить очередь':'Следующее видео'
+ $('nextItem').textContent=s.radio?(s.trackId?ui('Следующий трек'):ui('Воспроизвести')):s.mode==='empty'?ui('Запустить очередь'):ui('Следующее видео')
  if(!listPanel.open)return
  renderEditor()
 }
 function renderEditor(){
  const rows=items,box=$('queueList')
  box.replaceChildren()
- if(!rows.length)box.textContent='Очередь пока пуста'
+ if(!rows.length)box.textContent=ui('Очередь пока пуста')
  rows.forEach(({title,uid},i)=>{
   const row=document.createElement('div'),label=document.createElement('span')
   row.className=s.radio&&s.trackId===uid?'row current':'row';label.className='grow';label.textContent=(i+1)+'. '+title;row.append(label)
-  if(host)for(const [action,symbol,name] of [['play','▶',s.radio?'Слушать сейчас':'Смотреть сейчас'],['up','↑','Выше'],['down','↓','Ниже'],['remove','×','Убрать']]){
+  if(host)for(const [action,symbol,name] of [['play','▶',s.radio?ui('Слушать сейчас'):ui('Смотреть сейчас')],['up','↑',ui('Выше')],['down','↓',ui('Ниже')],['remove','×',ui('Убрать')]]){
    const b=document.createElement('button')
    b.textContent=symbol;b.title=name;b.setAttribute('aria-label',name)
    b.disabled=(s.radio&&shuffled&&['up','down'].includes(action))||(action==='up'&&!i)||(action==='down'&&i===rows.length-1)
@@ -1815,7 +1923,7 @@ async function enqueue(file){
  if(s.radio)return openMusic()
  $('queueError').textContent=''
  try{
-  if(!file&&!youtubeUrl(qurl.value)&&!/^https:\/\//i.test(qurl.value))throw Error('Нужна HTTPS-ссылка.')
+  if(!file&&!youtubeUrl(qurl.value)&&!/^https:\/\//i.test(qurl.value))throw Error(ui('Нужна HTTPS-ссылка.'))
   await post('enqueue',file?{file:true}:{src:qurl.value,label:$('qlabel').value})
   if(!file){qurl.value=$('qlabel').value='';qurl.focus()}
  }catch(e){$('queueError').textContent=e.message}
@@ -1837,7 +1945,7 @@ function launchTV(){
  tv.onmessage=({data})=>{
   if(data.event==='ready'){
    tv.postMessage({action:'load',src:tvItem.src,playing:false})
-   tvNote('Нажми «В эфир» и выбери вкладку NOCTRA TV со звуком.')
+   tvNote(ui('Нажми «В эфир» и выбери вкладку NOCTRA TV со звуком.'))
    $('tvAir').disabled=false
   }
   if(data.event==='closed'){
@@ -1848,12 +1956,12 @@ function launchTV(){
   if(data.event==='error')tvNote(data.message)
   if(data.event==='ended'&&tvActive&&data.src===tvItem.src){
    if(items.length&&(!s.radio||repeatList||s.trackId!==items.at(-1).uid))nextItem()
-   else tvNote('Ролик закончился. Добавь видео в очередь или заверши эфир.')
+   else tvNote(ui('Ролик закончился. Добавь видео в очередь или заверши эфир.'))
   }
  }
  $('tvAir').disabled=true
- tvWindow=window.open('/tv#'+tvToken,'_blank')
- if(!tvWindow)tvNote('Браузер заблокировал вкладку. Нажми «Открыть NOCTRA TV».')
+ tvWindow=window.open('/tv?lang='+locale+'#'+tvToken,'_blank')
+ if(!tvWindow)tvNote(ui('Браузер заблокировал вкладку. Нажми «Открыть NOCTRA TV».'))
 }
 async function prepareTV(item){
  if(!host)return
@@ -1862,7 +1970,7 @@ async function prepareTV(item){
   await post('tvSwitch',{uid:item.uid,video:item.src,rev:s.rev})
   tvItem=item
   tv.postMessage({action:'load',src:item.src,playing:true})
-  tvNote('YouTube в эфире · Управление во вкладке NOCTRA TV')
+  tvNote(ui('YouTube в эфире · Управление во вкладке NOCTRA TV'))
   return
  }
  tvItem=item
@@ -1878,7 +1986,7 @@ $('tvNext').onclick=()=>nextItem()
 function volume(n){
  v.volume=limit(n);$('vol').value=$('musicVol').value=v.volume
  $('musicMute').classList.toggle('silent',!v.volume)
- $('musicMute').title=v.volume?'Выключить звук':'Включить звук'
+ $('musicMute').title=v.volume?ui('Выключить звук'):ui('Включить звук')
  $('mute').textContent=v.volume?'🔊':'🔇'
 }
 let prevVolume=1
@@ -1889,7 +1997,7 @@ $('back').onclick=()=>skip(-10)
 $('ahead').onclick=()=>skip(10)
 function updateButtons(){
  $('back').hidden=$('ahead').hidden=$('play').hidden
- $('play').title=s.playing?'Пауза':'Воспроизвести'
+ $('play').title=s.playing?ui('Пауза'):ui('Воспроизвести')
 }
 document.onkeydown=e=>{
  if(sessionOver)return
@@ -1906,10 +2014,10 @@ function resetTracks(next){
  audioIndex=next.defaultAudio||0;subVersion++;cues=[];localSubs=[];delaySub=0
  $('subShift').value='0';$('subNote').textContent='';$('caption').textContent=''
  languagePanel.close()
- voice.replaceChildren(...(next.audios||[]).map(t=>new Option((t.index+1)+'. '+t.label,t.index)))
- if(!voice.options.length)voice.add(new Option('Нет доступных дорожек',0))
+ voice.replaceChildren(...(next.audios||[]).map(t=>new Option((t.index+1)+'. '+trackLabel(t),t.index)))
+ if(!voice.options.length)voice.add(new Option(ui('Нет доступных дорожек'),0))
  voice.value=String(audioIndex);voice.disabled=voice.options.length<2
- sub.replaceChildren(new Option('Выключены','off'),...(next.subs||[]).map(t=>new Option((t.index+1)+'. '+t.label,t.index)))
+ sub.replaceChildren(new Option(ui('Выключены'),'off'),...(next.subs||[]).map(t=>new Option((t.index+1)+'. '+trackLabel(t),t.index)))
  $('languages').hidden=next.radio||!['url','file'].includes(next.mode)
 }
 $('languages').onclick=()=>languagePanel.showModal()
@@ -1921,7 +2029,7 @@ voice.onchange=()=>{
  v.pause()
  if(s.convert)seekStream(pos)
  else{closeFileStream();base=0;v.src=api('video')+'&rev='+s.rev+'&audio='+audioIndex}
- $('subNote').textContent='Озвучка изменена только у тебя.'
+ $('subNote').textContent=ui('Озвучка изменена только у тебя.')
 }
 function parseSubs(raw){
  const seconds=t=>t.replace(',','.').split(':').reduce((n,x)=>n*60+Number(x),0)
@@ -1935,7 +2043,7 @@ function parseSubs(raw){
   const text=lines.slice(i+1).join('\n').replace(/<[^>]*>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').trim()
   if(text&&end>start)out.push({start,end,text})
  }
- if(!out.length)throw Error('Нет читаемых субтитров. Попробуй SRT или VTT.')
+ if(!out.length)throw Error(ui('Нет читаемых субтитров. Попробуй SRT или VTT.'))
  return out.sort((a,b)=>a.start-b.start)
 }
 function renderSubs(){
@@ -1954,16 +2062,16 @@ sub.onchange=async()=>{
  cues=[];renderSubs();$('subNote').textContent=''
  if(val==='off')return
  try{
-  $('subNote').textContent='Загружаю субтитры…'
+  $('subNote').textContent=ui('Загружаю субтитры…')
   let result
   if(val.startsWith('local'))result=localSubs[Number(val.slice(5))]
   else{
    const r=await fetch(api('subtitles')+'&movie='+s.movieKey+'&track='+val)
-   if(!r.ok)throw Error('Не удалось прочитать встроенные субтитры.')
+   if(!r.ok)throw Error(ui('Не удалось прочитать встроенные субтитры.'))
    result=parseSubs(await r.text())
   }
   if(token!==subVersion)return
-  cues=result;renderSubs();$('subNote').textContent='Субтитры включены только у тебя.'
+  cues=result;renderSubs();$('subNote').textContent=ui('Субтитры включены только у тебя.')
  }catch(e){if(token===subVersion){sub.value='off';$('subNote').textContent=e.message}}
 }
 $('addSub').onclick=()=>$('localSub').click()
@@ -1971,7 +2079,7 @@ $('localSub').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return
  const token=subVersion
  try{
-  if(f.size>16000000)throw Error('Выбери файл субтитров до 16 МБ.')
+  if(f.size>16000000)throw Error(ui('Выбери файл субтитров до 16 МБ.'))
   const bytes=await f.arrayBuffer()
   if(token!==subVersion)return
   let raw=new TextDecoder().decode(bytes)
@@ -1998,6 +2106,7 @@ function seekCached(pos){
  return false
 }
 function closeFileStream(){
+ nativeSample=null
  if(!fileStream)return
  const old=fileStream;fileStream=null
  old.controller.abort()
@@ -2007,10 +2116,10 @@ function closeFileStream(){
 // seekable window of the existing MP4 fragments, without re-encoding them.
 function attachFragments(url,type){
  const source=new MediaSource(),controller=new AbortController(),signal=controller.signal
- const job=fileStream={controller,url:URL.createObjectURL(source)}
- const fallback=()=>{
+ const job=fileStream={controller,url:URL.createObjectURL(source),meter:streamMeter()}
+ const fallback=(networkError=false)=>{
   if(fileStream!==job)return
-  if(guestFx&&(s.rate||localRate)&&!s.radio&&retries<2){
+  if((guestFx||networkError)&&(s.rate||localRate)&&!s.radio&&retries<2){
    closeFileStream()
    retries++
    progressAt=lastRecovery=Date.now()
@@ -2039,15 +2148,19 @@ function attachFragments(url,type){
    }
    for(;;){
     if(signal.aborted)return
-    if(bufferedAt(v.currentTime)>(v.paused?6:11)){
+    if(bufferedAt(v.currentTime)>(v.paused?5:nowUnderLoad()?5:11)){
      await new Promise(r=>setTimeout(r,200));continue
     }
-    const {value,done}=await reader.read()
+    const chunk=await reader.read().catch(()=>null)
     if(signal.aborted)return
+    if(!chunk)return fallback(true)
+    const {value,done}=chunk
     if(done){
+     if(sb.buffered.length&&sb.buffered.end(sb.buffered.length-1)+base<s.duration-2.5)return fallback(true)
      if(source.readyState==='open')source.endOfStream()
      return
     }
+    job.meter.receive(value.byteLength,performance.now())
     if(v.currentTime>30&&sb.buffered.length&&sb.buffered.start(0)<v.currentTime-28)
      await update(()=>sb.remove(0,v.currentTime-18))
     if(signal.aborted)return
@@ -2080,9 +2193,10 @@ async function start(){
 $('unlock').onclick=()=>{locked=false;$('unlock').hidden=true;start()}
 $('rate').onchange=async()=>{
  try{await post('rate',{rate:Number($('rate').value)})}
- catch{$('rate').value=String(s.rate||0);warning('Не удалось изменить битрейт фильма.')}
+ catch{$('rate').value=String(s.rate||0);warning(ui('Не удалось изменить битрейт фильма.'))}
 }
 function apply(next){
+ if(Number.isFinite(next.serverNow)&&!probes.length)offset=next.serverNow-Date.now()
  if(next.mode!==s.mode||next.movieKey!==s.movieKey||next.src!==s.src)resetTracks(next)
  if(next.rev!==s.rev)localRate=0
  next.sourceConvert=next.convert
@@ -2109,7 +2223,7 @@ function apply(next){
  $('play').hidden=$('seek').hidden=!movie
  $('play').textContent=s.playing?'Ⅱ':'▶';updateButtons()
  $('pip').hidden=next.radio||!['file','url','live'].includes(next.mode)
- if(s.tv)$('title').textContent=s.title
+ if(s.tv)$('title').textContent=s.title==='YouTube · Эфир'?ui(s.title):s.title
  if(!s.resume)$('resumeDialog').close()
  clearTimeout(startTimer)
  if(changed){
@@ -2125,7 +2239,7 @@ function apply(next){
    tvItem=savedTV.get(!!s.radio)
    savedTV.delete(!!s.radio)
    $('tvTools').hidden=false;$('tvAir').disabled=true
-   tvNote('Открой NOCTRA TV и снова выбери вкладку со звуком.')
+   tvNote(ui('Открой NOCTRA TV и снова выбери вкладку со звуком.'))
   }
   base=0;$('compat').hidden=s.mode!=='file'||forcedEncode
   note('');$('clock').textContent=$('info').textContent=''
@@ -2135,12 +2249,12 @@ function apply(next){
   v.pause();v.srcObject=null;v.removeAttribute('src');v.load();v.muted=false;v.playbackRate=1
   if(localURL){URL.revokeObjectURL(localURL);localURL=null}
   $('empty').hidden=s.radio||s.mode!=='empty';$('stop').hidden=s.mode==='empty'
-  $('title').textContent=s.title||(s.radio?'Музыка':'Кинозал')
+  $('title').textContent=(s.mode==='live'?ui(s.title):s.title)||(s.radio?ui('Музыка'):ui('Кинозал'))
 
   if(s.convert)seekStream(s.t+(s.playing?Math.max(0,Date.now()+offset-s.at)/1000:0))
   else if(movie)v.src=s.mode==='file'?api('video')+'&rev='+s.rev:s.src
   if(s.mode==='live'){
-   if(s.src===id&&stream){v.muted=true;v.srcObject=stream;start();if(!stream.getAudioTracks().length)note('Браузер не передал звук. Попробуй показ вкладки со звуком в Chrome или Edge.');$('info').textContent='Эфир · Управляй фильмом в исходной вкладке. Здесь предпросмотр без звука.'}
+   if(s.src===id&&stream){v.muted=true;v.srcObject=stream;start();if(!stream.getAudioTracks().length)note(ui('Браузер не передал звук. Попробуй показ вкладки со звуком в Chrome или Edge.'));$('info').textContent=ui('Эфир · Управляй фильмом в исходной вкладке. Здесь предпросмотр без звука.')}
    else{abort=new AbortController();watch(abort.signal)}
   }
  }else if(s.convert&&Math.abs(elapsed()-targetTime())>.35){
@@ -2158,14 +2272,16 @@ function tick(force=false){
   if(s.src!==id&&stamp&&v.buffered.length){
    const end=v.buffered.end(v.buffered.length-1),lag=end-v.currentTime
    const age=(now+offset-stamp)/1000,behind=age-v.currentTime,goal=buffers()
-   if(behind>goal+4&&lag<1&&now-lastRecovery>10000){
+   const speed=liveMeter?.speed(performance.now())
+   const fallingBehind=speed>0&&speed<.85*(liveLimit||s.liveRate)&&behind>goal+1.7&&lag<.65
+   if((behind>goal+3&&lag<1||behind>goal+1.6&&lag<.4&&congested>=2||fallingBehind)&&now-lastRecovery>8000){
     lastRecovery=now;reconnectLive(true);return
    }
-   if(behind>goal+.9&&!v.seeking&&lag>.8&&now-lastJump>2200){
+   if(behind>goal+.65&&!v.seeking&&lag>.8&&now-lastJump>2200){
     lastJump=now;v.currentTime=Math.max(v.currentTime,Math.min(end-.55,age-goal))
    }
    if(v.readyState>=2&&age>=goal&&(lag>=Math.min(goal*.65,1.8)||age>goal+1))start()
-   $('info').textContent='Эфир · '+((liveLimit||s.liveRate)?(liveLimit||s.liveRate)+' Мбит/с':'Исходное разрешение')+' · Задержка ≈ '+Math.max(0,behind).toFixed(1)+' с · Буфер '+Math.max(0,lag).toFixed(1)+' с'
+   $('info').textContent=ui('Эфир · ')+((liveLimit||s.liveRate)?(liveLimit||s.liveRate)+ui(' Мбит/с'):ui('Исходное разрешение'))+ui(' · Задержка ≈ ')+Math.max(0,behind).toFixed(1)+ui(' с · Буфер ')+Math.max(0,lag).toFixed(1)+ui(' с')
   }
   return
  }
@@ -2174,14 +2290,17 @@ function tick(force=false){
  const runNow=s.playing&&now+offset>=s.at
  if(!runNow&&!v.paused){ignorePipUntil=Date.now()+350;v.pause()}
  const ahead=bufferedAt(v.currentTime)
- const goal=host ? .25:buffers()
+ const goal=host ? .25:Math.max(buffers(),now-lastPressure<12000?1.45:0)
  if(!host&&retries<4&&s.playing&&!s.radio&&s.mode==='file'&&s.duration&&now-lastRecovery>5500&&now-loadStarted>3800){
   if((diff>2.8&&ahead<diff||now<badUntil&&ahead<.7&&diff>.55&&waitingSince&&now-waitingSince>800)&&(localRate||s.rate||s.bitrate)>.75){
+   refreshVideo(true,fileStream?.meter.speed(performance.now()));return
+  }
+  if(congested>=3&&ahead<1.6&&now-lastPressure>14000&&(localRate||s.rate||s.bitrate)>.75){
    refreshVideo(true);return
   }
   if(localRate&&ahead>6&&drift<.4&&now>=badUntil){
    if(!healthyAt)healthyAt=now
-   if(now-healthyAt>60000){
+   if(now-healthyAt>90000&&now-lastPressure>120000){
     const ceiling=s.rate||s.bitrate
     localRate=adaptiveRates.find(rate=>rate>localRate&&rate<ceiling)||0
     forcedEncode=!!(s.sourceConvert||localRate||s.rate)
@@ -2190,19 +2309,20 @@ function tick(force=false){
    }
   }else healthyAt=0
  }
- const hard=force||!s.playing||drift>(host?1.35:.45)
+ const smooth=!host&&!s.radio&&!/Firefox\//.test(navigator.userAgent)
+ const hard=force||!s.playing||drift>(host?1.35:smooth ? .95 : .45)
  if(!v.seeking&&hard&&drift>(force&&!s.playing ? .12:.38)&&(force||now-lastJump>2600)){
   if(!s.convert&&(force||diff<0||ahead>diff+.15||drift>2.5)){
    v.currentTime=target;lastJump=now
-  }else if(s.convert&&(diff<0||ahead>diff+.4)&&seekCached(target)){
+  }else if(s.convert&&(diff<0||ahead>diff+Math.min(1.7,goal)||total()-target<goal)&&seekCached(target)){
    return
   }else if(s.convert&&retries<4&&drift>1.8&&runNow&&now-lastLoad>7200&&(diff<0||ahead<diff+.3)){
    seekStream(target+Math.min(3,drift*.7));return
   }
  }
  // Avoid repeated audio time stretching on the host and Firefox.
- if(!host&&!/Firefox\//.test(navigator.userAgent)&&now-lastSmooth>1200){
-  const speed=runNow&&ahead>.65&&drift>.22&&drift<1.1?1+Math.sign(diff)*.025:1
+ if(smooth&&now-lastSmooth>700){
+  const speed=runNow&&ahead>.85&&drift>(v.playbackRate===1 ? .105 : .055)&&drift<1.1?1+Math.sign(diff)*(drift>.4?.04:.02):1
   if(v.playbackRate!==speed)v.playbackRate=speed
   lastSmooth=now
  }
@@ -2210,19 +2330,19 @@ function tick(force=false){
   if(!holdSince)holdSince=now
   // Realign before starting the audio clock if a new fragment arrived late.
   if(fileStream&&diff>.25&&ahead>diff+goal&&now-lastJump>400&&seekCached(target))return
-  if((!s.convert||diff>-.12)&&v.readyState>=2&&(ahead>=goal||total()-target<goal||now-holdSince>1100))start()
+  if((!s.convert||diff>-.1)&&v.readyState>=2&&(ahead>=goal||total()-target<goal||now-holdSince>1100&&(ahead>.45||!fileStream)))start()
  }
  if((v.ended||target>=total())&&s.playing&&host)finished()
  $('seek').max=total();if(!drag)$('seek').value=elapsed()
  if(s.radio)deckClock(elapsed(),total())
  $('clock').textContent=fmt(drag?+$('seek').value:elapsed())+' / '+fmt(total())
- $('info').textContent=(s.convert?'FFmpeg · ':'')+(s.mode==='file'?((localRate||s.rate)?(host?'Друзьям ':'')+(localRate||s.rate)+' Мбит/с · ':s.radio&&s.convert?'256 кбит/с · ':'Оригинал · ')+ 'Буфер '+ahead.toFixed(1)+' с · ':'')+(v.readyState<3?'Подгрузка…':'Общая шкала времени · Отклонение '+Math.round(drift*1000)+' мс')
+ $('info').textContent=(s.convert?'FFmpeg · ':'')+(s.mode==='file'?((localRate||s.rate)?(host?ui('Друзьям '):'')+(localRate||s.rate)+ui(' Мбит/с · '):s.radio&&s.convert?ui('256 кбит/с · '):ui('Оригинал · '))+ ui('Буфер ')+ahead.toFixed(1)+ui(' с · '):'')+(v.readyState<3?ui('Подгрузка…'):ui('Общая шкала времени · Отклонение ')+Math.round(drift*1000)+ui(' мс'))
 }
 setInterval(()=>tick(),120)
 v.onloadedmetadata=()=>tick(true)
 v.addEventListener('canplay',()=>{if(v.paused)tick()})
 v.addEventListener('seeked',()=>{if(v.paused&&fileStream)tick()})
-v.onerror=()=>fileStream?fileStream.fallback():note(s.radio?'Не получилось воспроизвести трек. Проверь файл или выбери следующий.':'Видео не воспроизводится. Проверь доступ к ссылке и кодек. Для файла попробуй MP4 с H.264 и AAC.')
+v.onerror=()=>fileStream?fileStream.fallback():note(s.radio?ui('Не получилось воспроизвести трек. Проверь файл или выбери следующий.'):ui('Видео не воспроизводится. Проверь доступ к ссылке и кодек. Для файла попробуй MP4 с H.264 и AAC.'))
 
 function captureSize(rate){
  if(!rate)return {}
@@ -2239,7 +2359,7 @@ $('quality').onchange=async()=>{
   if(s.rev===rev){
    await track.applyConstraints(captureSize(old)).catch(()=>{})
    $('quality').value=String(old)
-   warning('Не удалось сменить качество. Попробуй заново показать вкладку.')
+   warning(ui('Не удалось сменить качество. Попробуй заново показать вкладку.'))
   }
  }finally{$('quality').disabled=false}
 }
@@ -2251,18 +2371,18 @@ $('share').onclick=()=>share(false)
 async function share(forTV){
  const version=resetVersion
  if(forTV&&!tvItem)return
- if(!navigator.mediaDevices?.getDisplayMedia)return note('Запусти ведущего с адреса 127.0.0.1 в Chrome или Edge.')
+ if(!navigator.mediaDevices?.getDisplayMedia)return note(ui('Запусти ведущего с адреса 127.0.0.1 в Chrome или Edge.'))
  try{
  const bitrate=+$('quality').value
  const src=await navigator.mediaDevices.getDisplayMedia({video:bitrate?captureSize(bitrate):true,audio:{suppressLocalAudioPlayback:false}})
  if(version!==resetVersion){src.getTracks().forEach(t=>t.stop());return}
  const mime='video/webm;codecs=vp8'+(src.getAudioTracks().length?',opus':'')
- if(!MediaRecorder.isTypeSupported(mime)||!MediaSource.isTypeSupported(mime)){src.getTracks().forEach(t=>t.stop());return note('Используй Chrome или Edge')}
+ if(!MediaRecorder.isTypeSupported(mime)||!MediaSource.isTypeSupported(mime)){src.getTracks().forEach(t=>t.stop());return note(ui('Используй Chrome или Edge'))}
  if(forTV){
   const track=src.getVideoTracks()[0]
-  if(!tvItem||!src.getAudioTracks().length||track.getSettings().displaySurface&&track.getSettings().displaySurface!=='browser'||(track.getCaptureHandle?.()?.handle?track.getCaptureHandle().handle!==tvToken:!confirm('Выбрана вкладка NOCTRA TV? После подтверждения её изображение и звук увидят все зрители.'))){
+  if(!tvItem||!src.getAudioTracks().length||track.getSettings().displaySurface&&track.getSettings().displaySurface!=='browser'||(track.getCaptureHandle?.()?.handle?track.getCaptureHandle().handle!==tvToken:!confirm(ui('Выбрана вкладка NOCTRA TV? После подтверждения её изображение и звук увидят все зрители.')))){
    src.getTracks().forEach(t=>t.stop())
-   return tvNote('Выбери именно вкладку NOCTRA TV и включи передачу звука вкладки.')
+   return tvNote(ui('Выбери именно вкладку NOCTRA TV и включи передачу звука вкладки.'))
   }
  }
  endCapture();stream=src
@@ -2272,9 +2392,9 @@ async function share(forTV){
  if(forTV&&tv){
   tvActive=true;$('tvAir').hidden=true
   tv.postMessage({action:'play'})
-  tvNote('YouTube в эфире · Управление во вкладке NOCTRA TV')
+  tvNote(ui('YouTube в эфире · Управление во вкладке NOCTRA TV'))
  }
- if(!src.getAudioTracks().length)note('Браузер не передал звук. Попробуй показ вкладки со звуком в Chrome или Edge.')
+ if(!src.getAudioTracks().length)note(ui('Браузер не передал звук. Попробуй показ вкладки со звуком в Chrome или Edge.'))
  }catch(e){if(e.name!=='NotAllowedError')note(e.message)}
 }
 const recorders=new Map()
@@ -2301,14 +2421,15 @@ function record({gen,limit}){
    if(recorders.get(gen)!==r)return
    const resp=await fetch(api('chunk')+'&gen='+gen+'&origin='+origin,{method:'POST',headers,body:e.data})
    if(!resp.ok)throw Error()
-  }).catch(()=>{if(recorders.has(gen)){unrecord(gen);warning('Сбой передачи одному из зрителей')}}).finally(()=>pendingBytes-=e.data.size)
+  }).catch(()=>{if(recorders.has(gen)){unrecord(gen);warning(ui('Сбой передачи одному из зрителей'))}}).finally(()=>pendingBytes-=e.data.size)
  }
  r.start(160)
 }
 async function watch(signal){
+ const meter=liveMeter=streamMeter()
  try{
  const resp=await transport(api('watch')+'&limit='+liveLimit,signal)
- if(!resp.ok)throw Error('Эфир недоступен')
+ if(!resp.ok)throw Error(ui('Эфир недоступен'))
  const reader=resp.body.getReader()
  // Parse arbitrary HTTP chunks incrementally. Never copy a partial frame twice.
  const header=new Uint8Array(16),h=new DataView(header.buffer)
@@ -2320,6 +2441,7 @@ async function watch(signal){
  while(!signal.aborted){
  const {done,value}=await reader.read()
  if(done)break
+ meter.receive(value.byteLength,performance.now())
  let pos=0
  while(pos<value.length&&!signal.aborted){
   if(used<16){
@@ -2328,7 +2450,7 @@ async function watch(signal){
    if(used<16)continue
   }
   const gen=h.getUint32(0),len=h.getUint32(4)
-  if(!len||len>16000000)throw Error('Размер кадра')
+  if(!len||len>16000000)throw Error(ui('Размер кадра'))
   if(!frame&&value.length-pos>=len){
    frame=value.subarray(pos,pos+len);pos+=len
   }else{
@@ -2344,25 +2466,25 @@ async function watch(signal){
  v.src=localURL=URL.createObjectURL(m);note('')
  m.onsourceopen=()=>{
  if(m!==media||signal.aborted||sb)return
- try{sb=m.addSourceBuffer(s.mime);sb.onupdateend=append;sb.onerror=()=>{liveFailure(signal)};append()}catch{note('Формат трансляции не поддерживается браузером.')}
+ try{sb=m.addSourceBuffer(s.mime);sb.onupdateend=append;sb.onerror=()=>{liveFailure(signal)};append()}catch{note(ui('Формат трансляции не поддерживается браузером.'))}
  }
  }
  if(queue.length>=48||queued+len>16000000){liveFailure(signal);return}
  queue.push(frame);queued+=len;frame=null;used=filled=0;append()
  }
  }
- }catch(e){if(!signal.aborted)note('Эфир прерван. Переподключение…')}
+ }catch(e){if(!signal.aborted)note(ui('Эфир прерван. Переподключение…'))}
  if(!signal.aborted)liveFailure(signal)
 }
 $('gpuTest').onclick=async()=>{
- $('gpuTest').disabled=true;$('gpuInfo').textContent='Проверяю пробным кодированием…'
+ $('gpuTest').disabled=true;$('gpuInfo').textContent=ui('Проверяю пробным кодированием…')
  try{
   const result=await fetch(api('hardware'),{method:'POST',headers})
   if(!result.ok)throw Error()
   const encoders=await result.json()
-  $('gpuInfo').textContent=encoders.length?'Доступно · '+encoders.join(', ').toUpperCase():'Активен CPU · аппаратные кодировщики недоступны'
+  $('gpuInfo').textContent=encoders.length?ui('Доступно · ')+encoders.join(', ').toUpperCase():ui('Активен CPU · аппаратные кодировщики недоступны')
   for(const item of $('encoder').options)item.disabled=!['auto','cpu',...encoders].includes(item.value)
- }catch{$('gpuInfo').textContent='Не удалось проверить GPU. Доступен CPU.'}
+ }catch{$('gpuInfo').textContent=ui('Не удалось проверить GPU. Доступен CPU.')}
  finally{$('gpuTest').disabled=false}
 }
 const lightToggle=$('ambient'),light=document.createElement('canvas'),halo=$('halo'),power=$('lightPower')
@@ -2419,8 +2541,8 @@ $('pip').onclick=async()=>{
  try{
   if(document.pictureInPictureElement)return await document.exitPictureInPicture()
   if(v.requestPictureInPicture&&document.pictureInPictureEnabled)return await v.requestPictureInPicture()
-  note(/Firefox/.test(navigator.userAgent)?'Firefox · наведи мышь на видео и нажми встроенный значок «Картинка в картинке».':'В этом браузере нет кнопки PiP. Попробуй меню видео.')
- }catch{note('Сначала запусти видео и разреши режим «Картинка в картинке» в браузере.')}
+  note(/Firefox/.test(navigator.userAgent)?ui('Firefox · наведи мышь на видео и нажми встроенный значок «Картинка в картинке».'):ui('В этом браузере нет кнопки PiP. Попробуй меню видео.'))
+ }catch{note(ui('Сначала запусти видео и разреши режим «Картинка в картинке» в браузере.'))}
 }
 for(const ev of ['enterpictureinpicture','leavepictureinpicture']){
  v.addEventListener(ev,()=>$('pip').setAttribute('aria-pressed',String(document.pictureInPictureElement===v)))
@@ -2436,7 +2558,7 @@ direct.checked=localStorage.noctraDirect==='1'
 $('stun').value=localStorage.noctraStun||''
 $('stun').onchange=()=>{
  const value=$('stun').value.trim()
- if(value&&!/^stun:[a-z0-9.-]+:\d{1,5}$/i.test(value)){$('stun').value='';warning('Проверь адрес STUN')}
+ if(value&&!/^stun:[a-z0-9.-]+:\d{1,5}$/i.test(value)){$('stun').value='';warning(ui('Проверь адрес STUN'))}
  localStorage.noctraStun=$('stun').value.trim()
 }
 direct.onchange=()=>{localStorage.noctraDirect=direct.checked?'1':'0';cooldown=0;if(!direct.checked)closePeers()}
@@ -2526,17 +2648,22 @@ async function forward(peer,channel,d){
 }
 function fxParts(url,signal){
  const key=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('')
- let seq=0
+ let seq=0,part,received=0
  return new Response(new ReadableStream({
   async pull(controller){
-   const path=(seq?api('part'):url)+'&part='+key+'&seq='+seq
-   const response=await fetch(path,{signal,cache:'no-store',redirect:'error',priority:'low'})
-   if(response.status===204){controller.close();return}
-   if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/octet-stream'))throw Error('fxTunnel')
-   const data=await response.arrayBuffer()
-   if(!data.byteLength)throw Error('fxTunnel')
-   seq++
-   controller.enqueue(new Uint8Array(data))
+   for(;;){
+    if(!part){
+     const path=(seq?api('part'):url)+'&part='+key+'&seq='+seq
+     const response=await fetch(path,{signal,cache:'no-store',redirect:'error',priority:'low'})
+     if(response.status===204){controller.close();return}
+     if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/octet-stream'))throw Error('fxTunnel')
+     part=response.body.getReader();received=0
+    }
+    const {value,done}=await part.read()
+    if(!done){received+=value.byteLength;controller.enqueue(value);return}
+    if(!received)throw Error('fxTunnel')
+    part=null;seq++
+   }
   }
  }))
 }
@@ -2544,7 +2671,7 @@ async function transport(url,signal){
  const http=()=>{
   if(direct.checked)transportLabel('HTTP')
   if(guestFx&&s.mode==='file'&&(s.rate||localRate)&&!s.radio&&url.startsWith('/video?'))return fxParts(url,signal)
-  return fetch(url,{signal,priority:'high',redirect:'error'})
+  return fetch(url,{signal,priority:'low',redirect:'error'})
  }
  if(host||!direct.checked||Date.now()<cooldown||!window.RTCPeerConnection||s.mode==='file'&&!s.rate)return http()
  const tag=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')
@@ -2568,7 +2695,7 @@ async function transport(url,signal){
      ctl.signal.addEventListener('abort',()=>{
       if(ended)return
       if(!signal.aborted){cooldown=Date.now()+45000;transportLabel('HTTP')}
-      const err=Error('WebRTC отключён')
+      const err=Error(ui('WebRTC отключён'))
       if(!ready)reject(err);else controller.error(err)
      },{once:true})
      channel.onmessage=e=>{

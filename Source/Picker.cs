@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Diagnostics;
 class Picker {
+ static string L(string ru,string en){return Environment.GetEnvironmentVariable("NOCTRA_LANG")=="en"?en:ru;}
 
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd,int cmd);
@@ -49,16 +50,16 @@ class Picker {
   using(var release=new Timer())
   using(var showDialog=new Timer())
   using(var timer=new Timer()){
-   owner.Text="NOCTRA — Выбор фильма";owner.ShowInTaskbar=false;owner.Opacity=0;owner.Size=new Size(1,1);owner.StartPosition=FormStartPosition.CenterScreen;
+   owner.Text=L("NOCTRA — Выбор фильма","NOCTRA — Choose a movie");owner.ShowInTaskbar=false;owner.Opacity=0;owner.Size=new Size(1,1);owner.StartPosition=FormStartPosition.CenterScreen;
    owner.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-   file.Title=owner.Text;file.Filter="Видео|*.mov;*.mp4;*.m4v;*.webm;*.mkv;*.avi;*.ts;*.m2ts;*.wmv";
+   file.Title=owner.Text;file.Filter=L("Видео|*.mov;*.mp4;*.m4v;*.webm;*.mkv;*.avi;*.ts;*.m2ts;*.wmv","Video|*.mov;*.mp4;*.m4v;*.webm;*.mkv;*.avi;*.ts;*.m2ts;*.wmv");
    if(mode=="audio"){
-    file.Title=owner.Text="NOCTRA Music — Добавить треки";
-    file.Filter="Аудио|*.mp3;*.wav;*.flac;*.aac;*.m4a;*.ogg;*.opus;*.wma;*.aif;*.aiff";
+    file.Title=owner.Text=L("NOCTRA Music — Добавить треки","NOCTRA Music — Add tracks");
+    file.Filter=L("Аудио|*.mp3;*.wav;*.flac;*.aac;*.m4a;*.ogg;*.opus;*.wma;*.aif;*.aiff","Audio|*.mp3;*.wav;*.flac;*.aac;*.m4a;*.ogg;*.opus;*.wma;*.aif;*.aiff");
     ((OpenFileDialog)file).Multiselect=true;
    }else if(mode=="save"){
-    file.Title=owner.Text="NOCTRA Music — Сохранить плейлист";
-    file.FileName="Noctra Music.json";file.Filter="Плейлист NOCTRA|*.json";file.DefaultExt="json";
+    file.Title=owner.Text=L("NOCTRA Music — Сохранить плейлист","NOCTRA Music — Save playlist");
+    file.FileName="Noctra Music.json";file.Filter=L("Плейлист NOCTRA|*.json","NOCTRA playlist|*.json");file.DefaultExt="json";
    }
    owner.TopMost=true;owner.Show();
    release.Interval=2500;

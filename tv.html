@@ -6,6 +6,9 @@
 <p id="info">NOCTRA TV · Подключение к YouTube…</p>
 <script>
 window.opener=null
+const en=new URLSearchParams(location.search).get('lang')==='en'
+document.documentElement.lang=en?'en':'ru'
+if(en)document.getElementById('info').textContent='NOCTRA TV · Connecting to YouTube…'
 const channel=new BroadcastChannel('noctra-tv-'+location.hash.slice(1))
 navigator.mediaDevices?.setCaptureHandleConfig?.({handle:location.hash.slice(1),permittedOrigins:[location.origin]})
 history.replaceState(null,'',location.pathname)
@@ -21,10 +24,10 @@ function load(){
  if(player)return
  const slot=document.createElement('div')
  document.body.append(slot)
- player=new YT.Player(slot,{width:'100%',height:'100%',videoId:src,playerVars:{origin:location.origin,playsinline:1,rel:0},events:{
+ player=new YT.Player(slot,{width:'100%',height:'100%',videoId:src,playerVars:{hl:en?'en':'ru',origin:location.origin,playsinline:1,rel:0},events:{
   onReady(){ready=true;load()},
-  onAutoplayBlocked(){send('error','Нажми ▶ во вкладке NOCTRA TV.')},
-  onError(e){fail('Ролик недоступен во встроенном плеере ('+e.data+'). Выбери другой или покажи вкладку сайта вручную.')},
+  onAutoplayBlocked(){send('error',en?'Click ▶ in the NOCTRA TV tab.':'Нажми ▶ во вкладке NOCTRA TV.')},
+  onError(e){fail(en?'This video is unavailable in the embedded player ('+e.data+'). Choose another or share the site tab manually.':'Ролик недоступен во встроенном плеере ('+e.data+'). Выбери другой или покажи вкладку сайта вручную.')},
   onStateChange(e){
    if(e.data===0&&playing&&!ended&&player.getVideoData().video_id===src){ended=true;send('ended')}
   }
@@ -36,12 +39,12 @@ channel.onmessage=({data})=>{
  if(data.action==='play'){playing=true;if(ready)player.playVideo();return}
  if(data.action==='load'){
   src=data.src;ended=false;playing=data.playing
-  document.getElementById('info').textContent='Вернись в зал NOCTRA и нажми «В эфир». Выбери вкладку NOCTRA TV со звуком.'
+  document.getElementById('info').textContent=en?'Return to Noctra and click Go live. Select the NOCTRA TV tab with audio.':'Вернись в зал NOCTRA и нажми «В эфир». Выбери вкладку NOCTRA TV со звуком.'
   load()
  }
 }
 window.addEventListener('pagehide',()=>send('closed'))
 send('ready')
-setTimeout(()=>{if(!ready)fail('YouTube не отвечает. Проверь доступ к YouTube на ПК ведущего.')},50000)
+setTimeout(()=>{if(!ready)fail(en?'YouTube is not responding. Check access on the host PC.':'YouTube не отвечает. Проверь доступ к YouTube на ПК ведущего.')},50000)
 </script>
-<script src="https://www.youtube.com/iframe_api" onerror="fail('Не удалось подключиться к YouTube.')"></script></html>
+<script src="https://www.youtube.com/iframe_api" onerror="fail(en?'Cannot connect to YouTube.':'Не удалось подключиться к YouTube.')"></script></html>
