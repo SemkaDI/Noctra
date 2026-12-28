@@ -88,3 +88,30 @@ export function recoveryLead(ping,mbps,rate,goal,reduce){
  const seconds=reduce?Math.max(1.45,goal):goal
  return Math.min(3.2,.22+rtt+Math.max(.35,seconds*ratio))
 }
+
+// Separate consistently long routes from a rising queue or a lost probe.
+// Hysteresis prevents a stream hovering around 220 ms from spamming notices.
+export function networkSample(ping,baseline,lastDelay,failures,active,wasHigh){
+ const jump=lastDelay?Math.abs(lastDelay-ping):0
+ const loaded=active&&ping>baseline*2.2+65
+ const high=ping>=(wasHigh?180:220)
+ const unstable=loaded||failures>0||jump>110
+ return {loaded,high,unstable,jump,notifyHigh:high&&!wasHigh}
+}
+
+// One MiB at a time. Throttle more aggressively if the outgoing transfer
+// is competing with playback, but let a well-buffered player make progress.
+export function uploadGap({playing,live,ahead,underLoad,high}){
+ if(live)return high||underLoad?1600:700
+ if(!playing)return 80
+ if(underLoad||ahead<2)return 1600
+ if(ahead<6)return high?1000:700
+ return high?480:320
+}
+
+// After an unsuccessful quality increase, back off before another probe.
+// The encoder is intentionally paced, so a low measured rate alone cannot
+// distinguish a healthy connection from a quiet, low-bitrate scene.
+export function upgradeCooldown(previous,lastAttempt,now){
+ return lastAttempt&&now-lastAttempt<45000?Math.min(900000,previous*2):120000
+}

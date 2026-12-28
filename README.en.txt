@@ -1,5 +1,5 @@
 NOCTRA  /  Watch movies and listen to music together
-Windows 10 and 11 x64  ·  0.10.0
+Windows 10 and 11 x64  ·  0.10.1
 By Semka, developed with help from AI. Noctra code is licensed under GPL-3.0-only.
 
 GET STARTED
@@ -32,6 +32,7 @@ VIEWER REQUESTS
 • Direct links become visible to viewers on playback. Avoid private URLs and access tokens.
 
 PLAYBACK AND CONNECTION QUALITY
+• Stable high latency no longer prevents a quality increase. Viewer uploads slow down when the video buffer is low. A paused fxTunnel stream keeps its queued parts for up to 15 minutes of inactivity while the viewer stays connected.
 • On high-latency links the player preloads more video and uses measured transfer speed and delay to decide where to resume after a bitrate change. A viewer with insufficient bandwidth may still need a lower bitrate.
 • Start with File · 6 Mbps for a movie. Use 3 Mbps if several guests repeatedly run out of buffer. Choose 8 or 15 Mbps for more detail when upload capacity permits. Each additional viewer needs bandwidth. Original can require far more than the other presets.
 • Noctra measures each viewer's delivery rate and playback buffer. When playback falls behind, the affected viewer may switch to a lower bitrate. Other viewers keep their current setting. Original may also fall back if playback stalls. Direct external URLs depend on the source server.
@@ -49,4 +50,4 @@ Space toggles playback. Left and right skip 10 seconds. Up and down change volum
 In full screen, drag the chat header and adjust its transparency. Look & chat includes themes and ambient lighting. Picture-in-picture depends on browser support. In Firefox use its built-in video icon.
 
 UPDATES AND HELP
-Settings → System includes an optional update check. Installation requires approval and a trusted signing key. Keep your previous folder to roll back. If a browser cannot open, choose another installed browser. If port 8787 is in use, close the previous host instance. For source and documentation, visit https://github.com/SemkaDI/Noctra
+This version ships without a trusted auto-install key. To update manually, extract the new release ZIP to a separate folder. Settings → System includes an optional update check. Installation requires approval and a trusted signing key. Keep your previous folder to roll back. If a browser cannot open, choose another installed browser. If port 8787 is in use, close the previous host instance. For source and documentation, visit https://github.com/SemkaDI/Noctra

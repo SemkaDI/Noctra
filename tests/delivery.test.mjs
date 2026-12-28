@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {PassThrough} from 'node:stream'
-import {deliver,sendPart,menuRates,adaptiveRates,frameSize,viewerRate} from '../delivery.mjs'
+import {deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,frameSize,viewerRate} from '../delivery.mjs'
 
 function sink(){
  const result=new PassThrough()
@@ -104,4 +104,35 @@ test('A high-rate fxTunnel response can carry a larger bounded fragment',async()
  assert.equal(bytes,1536*1024)
  await sendPart(job,res,assert.fail)
  assert.equal(bytes,512*1024)
+})
+
+test('A paused tunnel resumes at the same part and active playback still expires after 30 s',async t=>{
+ t.mock.timers.enable({apis:['Date','setTimeout']})
+ const pipe=new PassThrough({highWaterMark:768*1024})
+ const job={pipe,next:3}
+ let paused=true
+ watchPartIdle(job,()=>paused)
+ const chunk=Buffer.alloc(400*1024,23)
+ pipe.write(chunk)
+ for(let i=0;i<4;i++)t.mock.timers.tick(30000)
+ assert.equal(pipe.destroyed,false)
+ t.mock.timers.tick(17000)
+ paused=false
+ const res={writeHead(status){assert.equal(status,200)},end(bytes){assert.deepEqual(bytes,chunk)}}
+ await sendPart(job,res,assert.fail)
+ assert.equal(job.next,4)
+ t.mock.timers.tick(29999)
+ assert.equal(pipe.destroyed,false)
+ t.mock.timers.tick(1)
+ assert.equal(pipe.destroyed,true)
+})
+
+test('An abandoned paused tunnel cannot keep an encoder beyond 15 minutes',t=>{
+ t.mock.timers.enable({apis:['Date','setTimeout']})
+ const job={pipe:new PassThrough()}
+ watchPartIdle(job,()=>true)
+ for(let i=0;i<29;i++)t.mock.timers.tick(30000)
+ assert.equal(job.pipe.destroyed,false)
+ t.mock.timers.tick(30000)
+ assert.equal(job.pipe.destroyed,true)
 })

@@ -7,8 +7,8 @@ import {updater} from './update.mjs'
 const updates=updater(process.cwd(),process.env.LOCALAPPDATA||os.homedir())
 import {identify,working,selectEncoder,encodeStream} from './hardware.mjs'
 import {PassThrough} from 'node:stream'
-import {streamMeter,chooseStep,clockShift,bufferPolicy,playbackPlan,recoveryLead} from './playback.mjs'
-import {deliver,sendPart,menuRates,adaptiveRates,viewerRate,frameSize} from './delivery.mjs'
+import {streamMeter,chooseStep,clockShift,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown} from './playback.mjs'
+import {deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,viewerRate,frameSize} from './delivery.mjs'
 import {installed,loginFx,startFx,admit,guestServer} from './tunnel.mjs'
 import {connect,watchExit,settings,saveSettings} from './connection.mjs'
 import {launch,site} from './cinema.mjs'
@@ -93,9 +93,8 @@ function openParts(client,key,from,rate,audio){
  const pipe=new PassThrough({highWaterMark:partSize})
  const job=client.parts={key,pipe,rev:state.rev,next:0,partSize}
  active.add(pipe)
- const idle=setTimeout(()=>pipe.destroy(),30000)
- job.touch=()=>idle.refresh()
- pipe.once('close',()=>{clearTimeout(idle);active.delete(pipe)})
+ watchPartIdle(job,()=>!state.playing&&state.rev===job.rev&&client.parts===job&&[...clients.values()].includes(client))
+ pipe.once('close',()=>active.delete(pipe))
  pipe.on('error',()=>{})
  encode({method:'GET'},pipe,from,rate,audio)
  return job
@@ -242,7 +241,7 @@ let room=key()
 const appVersion=JSON.parse(fs.readFileSync(new URL('./package.json',import.meta.url),'utf8')).version
 const english=JSON.parse(fs.readFileSync(new URL('./english.json',import.meta.url),'utf8'))
 const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').replace('{{VERSION}}',appVersion)
- .replace('/* playback helpers */',()=>[streamMeter,chooseStep,clockShift,bufferPolicy,playbackPlan,recoveryLead].join('\n'))
+ .replace('/* playback helpers */',()=>[streamMeter,chooseStep,clockShift,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown].join('\n'))
  .replace('{{ENGLISH}}',()=>JSON.stringify(english).replaceAll('<','\\u003c'))
  .replace('{{VIDEO_RATES}}',JSON.stringify({menuRates,adaptiveRates}))
 const localTabs=new Set()
@@ -803,6 +802,8 @@ async function handler(req,res){
  }else if(p==='/sync'&&['file','url'].includes(state.mode)&&d.rev===state.rev&&Number.isFinite(d.t)){
   const t=Math.min(state.duration||864000,Math.max(0,d.t))
   const lead=d.playing&&(!state.playing||d.seek)?startLead(t,d.seek):0
+  // Resume just before the next idle check must also get a complete grace period.
+  if(mode==='fx'&&d.playing&&!state.playing)for(const peer of clients.values())peer.parts?.touch()
   Object.assign(state,{resume:0,playing:!!d.playing,t,at:Date.now()+lead})
   broadcast('state',state);remember()
  }else if(!admin)return done(403)

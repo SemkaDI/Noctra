@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {adaptiveRates} from '../delivery.mjs'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-import {streamMeter,clockShift,chooseStep,bufferPolicy,playbackPlan,recoveryLead} from '../playback.mjs'
+import {streamMeter,clockShift,chooseStep,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown} from '../playback.mjs'
 
 test('A measured 2.4 Mbps stream skips the unsustainable 3 Mbps step',()=>{
  const slow=streamMeter(),fast=streamMeter()
@@ -140,4 +140,41 @@ test('Recovery reserves a measured round trip and transfer time without waiting 
  assert.ok(recoveryLead(359,1.5,1.5,.9,true)>measured)
  assert.ok(recoveryLead(40,undefined,6,.6,false)>.8)
  assert.equal(recoveryLead(5000,1.2,3,1.7,true),3.2)
+})
+
+test('High, stable RTT does not renew congestion or repeat warnings, spikes and losses do',()=>{
+ let high=false,last=0,alerts=0,blockedUntil=0
+ for(let now=0;now<=150000;now+=2500){
+  const ping=now%5000?355:345
+  const p=networkSample(ping,340,last,0,true,high)
+  if(p.notifyHigh)alerts++
+  if(p.unstable)blockedUntil=now+16000
+  high=p.high;last=ping
+ }
+ assert.equal(alerts,1)
+ assert.equal(blockedUntil,0)
+ assert.equal(networkSample(212,200,last,0,true,high).high,true)
+ assert.equal(networkSample(170,170,last,0,true,high).high,false)
+ assert.equal(networkSample(470,345,last,0,true,high).unstable,true)
+ assert.equal(networkSample(355,345,last,1,true,high).unstable,true)
+ assert.equal(networkSample(195,40,180,0,true,false).loaded,true)
+})
+test('Upload spacing protects live video and low buffers but frees capacity with a healthy reserve',()=>{
+ const stable={playing:true,live:false,ahead:8,underLoad:false,high:false}
+ assert.equal(uploadGap(stable),320)
+ assert.equal(uploadGap({...stable,high:true}),480)
+ for(const change of [{ahead:1},{underLoad:true},{live:true,high:true}]){
+  assert.equal(uploadGap({...stable,...change}),1600)
+ }
+ assert.equal(uploadGap({...stable,live:true,playing:false}),700)
+ assert.equal(uploadGap({...stable,playing:false}),80)
+})
+test('Failed quality probes back off, then return to the default cooldown after sustained recovery',()=>{
+ let cooldown=upgradeCooldown(120000,0,500000)
+ assert.equal(cooldown,120000)
+ for(const expected of [240000,480000,900000,900000]){
+  cooldown=upgradeCooldown(cooldown,500000,510000)
+  assert.equal(cooldown,expected)
+ }
+ assert.equal(upgradeCooldown(cooldown,500000,560000),120000)
 })

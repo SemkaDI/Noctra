@@ -88,6 +88,30 @@ export function deliver(key,res,create){
  res.once('close',()=>{res.off('drain',drain);job.detach(res)})
 }
 
+// A paused player intentionally stops requesting parts once it has enough
+// buffered. Keep its bounded pipe until playback resumes, but never hold a
+// silent encoder indefinitely. A real request starts a new idle period.
+export function watchPartIdle(job,paused){
+ const {pipe}=job
+ let timer,deadline
+ function schedule(){
+  timer=setTimeout(()=>{
+   if(pipe.destroyed)return
+   if(Date.now()<deadline&&paused())schedule()
+   else pipe.destroy()
+  },30000)
+  timer.unref()
+ }
+ job.touch=()=>{
+  if(pipe.destroyed)return
+  clearTimeout(timer)
+  deadline=Date.now()+15*60*1000
+  schedule()
+ }
+ pipe.once('close',()=>clearTimeout(timer))
+ job.touch()
+}
+
 export async function sendPart(job,res,done){
  if(job.busy)return done(409)
  job.busy=true

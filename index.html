@@ -1179,7 +1179,7 @@ function signalBars(n){
  return icon
 }
 const probes=[]
-let missedSample=false
+let missedSample=false,highRoute=false,nextNetworkTip=0,lastUpgrade=0,upgradeWait=120000
 async function measure(){
  if(measuring||es?.readyState!==1)return
  measuring=true
@@ -1197,13 +1197,14 @@ async function measure(){
   probes.push({rtt:ping,shift:t-(a+b)/2});if(probes.length>14)probes.shift()
   offset=clockShift(probes,offset)
   baseline=baseline?Math.min(baseline*1.012,ping||1):ping||1
-  const loaded=(s.playing||s.mode==='live')&&ping>baseline*2.2+65
+  const {loaded,high,jump,unstable,notifyHigh}=networkSample(ping,baseline,lastDelay,probeFailures,s.playing||s.mode==='live',highRoute)
+  highRoute=high
   congested=loaded?congested+1:Math.max(0,congested-1)
-  if(loaded||ping>=220||probeFailures||lastDelay&&Math.abs(lastDelay-ping)>110){
-   badUntil=b+16000
-   warning(loaded?ui('Возможна перегрузка канала · ')+ping+ui(' мс'):ping>=220?ui('Высокий пинг · ')+ping+ui(' мс'):ui('Нестабильное соединение'))
+  if(unstable)badUntil=b+16000
+  if((unstable||notifyHigh)&&b>=nextNetworkTip){
+   nextNetworkTip=b+30000
+   warning(loaded?ui('Возможна перегрузка канала · ')+ping+ui(' мс'):notifyHigh?ui('Высокий пинг · ')+ping+ui(' мс'):ui('Нестабильное соединение'))
   }
-  const jump=lastDelay?Math.abs(lastDelay-ping):0
   missedSample=probeFailures>0
   const level=missedSample||ping>=350||jump>=180?1:ping>=180||jump>=90?2:ping>=90||jump>=45?3:4
   probeFailures=0;lastDelay=ping
@@ -1230,6 +1231,7 @@ function refreshVideo(reduce=false,mbps=0){
   const prev=localRate||s.rate||s.bitrate||8
   const next=chooseStep(adaptiveRates,prev,mbps)
   if(next){
+   if(lastUpgrade){upgradeWait=upgradeCooldown(upgradeWait,lastUpgrade,now);lastUpgrade=0}
    localRate=next;forcedEncode=s.convert=true;lastPressure=now;congested=0
    warning(ui('Только у тебя · ')+next+ui(' Мбит/с'))
   }
@@ -1309,6 +1311,7 @@ function reconnectLive(reduce){
  abort=new AbortController();watch(abort.signal)
 }
 function resetRecovery(){
+ lastUpgrade=0;upgradeWait=120000
  nativeSample=null;liveMeter=null
  progressAt=loadStarted=Date.now()
  lastPressure=congested=lastRecovery=lastJump=healthyAt=holdSince=liveLimit=retries=0;lastPosition=-1
@@ -1811,7 +1814,8 @@ async function guestOffer(music,file){
      const start=performance.now()
      const chunk=file.slice(row.offset,row.offset+row.chunkSize)
      row=await offerPost('&offer='+row.id+'&offset='+row.offset,chunk,signal)
-     const gap=s.playing?(ping>220?1600:700):80
+     const gap=uploadGap({playing:s.playing,live:s.mode==='live',ahead:bufferedAt(v.currentTime),
+      underLoad:congested>0||probeFailures>0||Date.now()<badUntil,high:highRoute})
      if(row.status==='uploading')await pauseOffer(Math.max(0,gap-(performance.now()-start)))
     }
     errors=0
@@ -2418,7 +2422,7 @@ function apply(next){
  }
  if(changed&&s.radio){seekingTrack=false;deckClock()}
  const movie=['file','url'].includes(s.mode)
- if(!s.playing)finishedRev=-1
+ if(!s.playing){finishedRev=-1;healthyAt=0}
  if(changed&&s.reset)resetScreen()
  if(changed||trackChanged)renderQueue(items);else if(s.radio)radioUI()
  $('play').hidden=$('seek').hidden=!movie
@@ -2502,7 +2506,8 @@ function tick(force=false){
   }
   if(localRate&&ahead>6&&drift<.4&&now>=badUntil){
    if(!healthyAt)healthyAt=now
-   if(now-healthyAt>90000&&now-lastPressure>120000){
+   if(now-healthyAt>90000&&now-lastPressure>upgradeWait&&s.duration-target>45){
+     lastUpgrade=now
     const ceiling=s.rate||s.bitrate
     localRate=adaptiveRates.find(rate=>rate>localRate&&rate<ceiling)||0
     forcedEncode=!!(s.sourceConvert||localRate||s.rate)
