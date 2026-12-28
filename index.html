@@ -371,12 +371,37 @@ button.songRow:hover{background:#ffffff0d}
  body.audioDeck main:fullscreen .wave{height:28px}
  body.audioDeck main:fullscreen #musicPlay{height:48px;width:48px}
 }
-</style><main tabindex="-1"><dialog id="resumeDialog"><strong>Хотите продолжить с того же места?</strong><p id="resumeTitle"></p><div class="row"><button id="resumeYes" class="primary">Продолжить</button><button id="resumeNo">С начала</button></div></dialog><dialog id="importDialog"><strong>Заменить плейлист и остановить воспроизведение?</strong><p>Проверь файлы и ссылки. При запуске их услышат все в зале.</p><pre id="importPreview"></pre><button id="confirmList" class="primary">Загрузить</button> <button id="cancelList">Отмена</button></dialog><dialog id="listPanel" aria-labelledby="listHeading">
+
+#reviewPanel{width:min(480px,95vw);padding:20px;text-align:left}
+#reviewBadge,#sending{position:fixed;z-index:24;box-shadow:0 10px 40px #0005}
+#reviewBadge{top:calc(68px + env(safe-area-inset-top));right:16px;border-radius:20px}
+#sending{left:50%;bottom:clamp(72px,13vh,126px);transform:translateX(-50%);width:max-content;max-width:92vw;padding:9px 13px;border-radius:16px;border:1px solid var(--line);font-size:13px;background:var(--night);color:white}
+#sending:not([hidden]){display:flex;align-items:center;gap:12px}
+#sending button,#reviewRows button{padding:7px 12px;font-size:13px}
+#sending progress,#reviewRows progress{display:block;width:100%;margin-top:5px;height:5px;accent-color:var(--accent)}
+#sending progress[hidden],#reviewBadge[hidden],#queueAdd[hidden],#importMusic[hidden],#mixAdd[hidden],#radioAdd[hidden]{display:none}
+#reviewRows article{border-top:1px solid var(--line);margin-top:14px;padding-top:14px;display:grid;grid-template-columns:1fr;gap:7px;overflow-wrap:anywhere}
+#reviewRows article>*{min-width:0}
+#reviewRows .row{justify-content:end;gap:8px}
+#reviewRows small,.offerHelp,#saveHint{font-size:12px;line-height:1.55;color:color-mix(in srgb,var(--night) 30%,white)}
+#reviewRows article small:first-child{color:var(--accent);font-weight:600}
+#reviewError{color:var(--accent);font-size:13px}
+.offerHelp{margin:8px 0 2px}
+#saveHint{margin:6px 0}
+#queueList .row .grow{overflow-wrap:anywhere}
+</style><main tabindex="-1"><dialog id="resumeDialog"><strong>Хотите продолжить с того же места?</strong><p id="resumeTitle"></p><div class="row"><button id="resumeYes" class="primary">Продолжить</button><button id="resumeNo">С начала</button></div></dialog><dialog id="importDialog"><strong>Заменить плейлист и остановить воспроизведение?</strong><p>Проверь файлы и ссылки. При запуске их услышат все в зале.</p><pre id="importPreview"></pre><button id="confirmList" class="primary">Загрузить</button> <button id="cancelList">Отмена</button></dialog><button id="reviewBadge" class="primary" hidden></button>
+<dialog id="reviewPanel" aria-labelledby="reviewTitle">
+<div class="row"><strong class="grow" id="reviewTitle">Заявки от зрителей</strong><button id="reviewClose" aria-label="Закрыть">×</button></div>
+<p class="offerHelp">Принимай файлы и ссылки только от тех, кому доверяешь. Файлы временно сохранятся на этом ПК.</p>
+<div id="reviewError" role="alert"></div><div id="reviewRows"></div></dialog>
+<div id="sending" hidden><div class="grow"><span id="sentState" role="status"></span><progress id="sentBytes" max="100" hidden></progress></div><button id="cancelOffer">Отмена</button></div>
+<input type="file" id="guestFile" hidden>
+<dialog id="listPanel" aria-labelledby="listHeading">
 <div class="row"><strong id="listHeading" class="grow">Очередь просмотра</strong><button id="queueClose" aria-label="Закрыть">×</button></div>
-<form id="queueAdd"><input id="qurl" type="url" required placeholder="Ссылка на YouTube или видеофайл" aria-label="Ссылка">
+<form id="queueAdd" hidden><div class="offerHelp guestHelp">YouTube сразу попадёт в очередь. Прямую HTTPS-ссылку или файл до 8 ГБ сначала проверит ведущий.</div><input id="qurl" type="url" required placeholder="Ссылка на YouTube или видеофайл" aria-label="Ссылка">
 <input id="qlabel" maxlength="90" placeholder="Название (необязательно)">
 <div class="row"><button class="primary">＋ В очередь</button><button type="button" id="queueFile">＋ Файл с ПК</button></div></form>
-<div id="radioFiles" hidden><button id="moreMusic" class="primary">＋ Добавить</button><button id="saveList" title="В JSON сохраняются пути к файлам и ссылки">Сохранить JSON</button><button id="musicStop">Остановить</button><button id="musicClear">Очистить</button><input id="listFile" type="file" accept=".json" hidden></div><div id="queueError" role="alert"></div><div id="queueList"></div>
+<div id="radioFiles" hidden><button id="moreMusic" class="primary">＋ Добавить</button><button id="saveList" title="В JSON сохраняются пути к файлам и ссылки">Сохранить JSON</button><button id="musicStop">Остановить</button><button id="musicClear">Очистить</button><input id="listFile" type="file" accept=".json" hidden></div><div id="saveHint" hidden class="offerHelp">Временные файлы гостей не сохраняются в JSON.</div><div id="queueError" role="alert"></div><div id="queueList"></div>
 <button class="primary" id="nextItem" hidden>Следующее видео</button></dialog>
 <dialog id="languagePanel"><strong>Звук и субтитры</strong><small style="display:block;margin-top:5px">Настройки только для тебя</small>
 <label>Озвучка<select id="voice"></select></label>
@@ -412,6 +437,7 @@ button.songRow:hover{background:#ffffff0d}
 <button id="mixAdd" title="Добавить музыку" aria-label="Добавить музыку"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 <div id="mixList"></div></div></main><dialog id="addMusic" aria-labelledby="addHeading">
 <div class="row"><strong class="grow" id="addHeading">Добавить музыку</strong><button id="closeMusic" aria-label="Закрыть"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+<p class="offerHelp guestHelp">YouTube сразу попадёт в плейлист. Прямую HTTPS-ссылку или файл до 256 МБ сначала проверит ведущий.</p>
 <button id="pickTracks" class="pickSource"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v10H2zM3 10h18"/></svg><span>Выбрать файлы<small>MP3, FLAC, M4A, WAV, OGG и другие</small></span><span>↗</span></button>
 <form id="addLink"><label for="musicUrl"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15l6-6M11 6l2-2a5 5 0 0 1 7 7l-2 2M13 18l-2 2a5 5 0 0 1-7-7l2-2"/></svg> Ссылка или путь к файлу</label>
 <input id="musicUrl" required maxlength="8192" placeholder="YouTube, https://…/song.mp3 или C:\…" autocomplete="off">
@@ -446,6 +472,7 @@ button.songRow:hover{background:#ffffff0d}
 <small>Необязательно. Применяется при следующем подключении. Если прямой связи нет, видео пойдёт через зал.</small></details>
 <div hidden id="networkPrefs">
 <h3>Зал и трансляция</h3>
+<label class="setting"><span>Разрешить зрителям добавлять<small>Музыка и фильмы. Для файлов и прямых ссылок потребуется твоё подтверждение.</small></span><input id="guestAdds" type="checkbox" role="switch" checked></label>
 <label class="setting">Лимит гостей<input id="guestLimit" type="number" min="1" max="12" value="6" required></label>
 <small>От 1 до 12. Действует для новых подключений.</small>
 <label class="setting">Кодирование<select id="encoder"><option value="cpu">CPU · x264</option><option value="auto">Авто · GPU / CPU</option><option value="nvenc">NVIDIA NVENC</option><option value="amf">AMD AMF</option><option value="qsv">Intel Quick Sync</option></select></label>
@@ -889,6 +916,7 @@ async function refreshNetworks(){
  $('closeFunnel').checked=data.settings.funnel
  $('closeFx').checked=data.settings.fx!==false
  $('guestLimit').value=data.settings.limit
+ $('guestAdds').checked=data.settings.guestAdds!==false
  $('encoder').value=data.settings.encoder||'cpu'
  const pick=network||document.querySelector('[name=network]:checked')?.value||(data.networks.radmin?'radmin':data.networks.funnel?'funnel':data.networks.fx?'fx':'radmin')
  for(const option of document.querySelectorAll('[name=network]')){
@@ -908,7 +936,7 @@ if(host){
  if($('autoCheck').checked&&Date.now()-Number(localStorage.lastNoctraCheck||0)>86400000)setTimeout(checkUpdate,500)
  prefs.querySelector('form').addEventListener('submit',async e=>{
   e.preventDefault()
-  const q=new URLSearchParams({encoder:$('encoder').value,radmin:$('closeRadmin').checked,fx:$('closeFx').checked,funnel:$('closeFunnel').checked,limit:$('guestLimit').value})
+  const q=new URLSearchParams({encoder:$('encoder').value,radmin:$('closeRadmin').checked,fx:$('closeFx').checked,funnel:$('closeFunnel').checked,guestAdds:$('guestAdds').checked,limit:$('guestLimit').value})
   try{
    const r=await fetch(api('settings')+'&'+q,{method:'POST',headers})
    if(!r.ok)throw Error()
@@ -1054,6 +1082,8 @@ $('join').onsubmit=async e=>{
  es.onopen=()=>{ $('status').textContent=ui('● В зале');if(host)post('hello');measure() }
  es.onerror=()=>{closePeers();warning(ui('Связь прервана · подключаемся…'));$('status').textContent=ui('Связь прервана');if(es.readyState===2)note(ui('Проверь ссылку. После перезапуска нужно новое приглашение.'))}
  const on=(t,f)=>es.addEventListener(t,e=>f(JSON.parse(e.data)))
+ on('guestAdds',enabled=>{guestAdds=enabled;if(!host&&!guestAdds)addMusic.close();radioUI()})
+ on('requests',renderReviews)
  on('rtc',rtcMessage)
  on('mix',value=>{shuffled=value})
  on('showEnd',kind=>{
@@ -1083,6 +1113,7 @@ $('join').onsubmit=async e=>{
 }
 let sessionOver=false
 function goodbye(kind){
+ sending?.abort();reviewPanel.close()
  if(host||sessionOver)return
  sessionOver=true
  es.close()
@@ -1121,10 +1152,7 @@ $('quality').value='8'
 let liveMeter,nativeSample,congested=0,lastPressure=0,badUntil=0,localRate=0,lastRecovery=0,progressAt=0,lastPosition=-1,retries=0,holdSince=0
 let lastJump=0,lastSmooth=0,loadStarted=0,liveLimit=0,healthyAt=0,waitingSince=0
 function buffers(){
- const worst=probes.reduce((n,p)=>Math.max(n,p.rtt),0)
- const jitter=Math.min(.8,Math.max(0,worst-baseline)/350)
- if(Date.now()<badUntil&&probes.length>1)return Math.min(4.5,2+ping/240+jitter)
- return Math.min(2.4,(s.mode==='live' ? .76 : .6)+ping/320+jitter)
+ return bufferPolicy(probes,s.mode==='live',missedSample||probeFailures,congested>=2)
 }
 const targetTime=()=>s.t+(s.playing?Math.max(0,Date.now()+offset-s.at)/1000:0)
 function warning(msg){
@@ -1208,13 +1236,12 @@ function refreshVideo(reduce=false,mbps=0){
  }
  progressAt=lastRecovery=loadStarted=now;healthyAt=0
  const pos=Math.min(s.duration||Infinity,targetTime())
- if(s.convert)seekStream(Math.min(s.duration-.1,pos+(s.playing&&!host?Math.min(3.2,(reduce?2.05:1.05)+ping/300):0)))
+ if(s.convert)seekStream(Math.min(s.duration-.1,pos+(s.playing&&!host?recoveryLead(ping,mbps,localRate||s.rate,buffers().target,reduce):0)))
  else{
   closeFileStream();base=0;v.src=s.mode==='file'?api('video')+'&rev='+s.rev+'&audio='+audioIndex:s.src
   v.load()
  }
 }
-function nowUnderLoad(){return congested>0||Date.now()<badUntil}
 // Native (range) playback does not expose a reader. Estimate delivery from
 // growth of the contiguous time range and the file's average bitrate. Discard
 // seeks and gaps rather than treating a seek as an increase in bandwidth.
@@ -1672,6 +1699,162 @@ function showCover(name){
 let shuffled=false,repeatList=localStorage.noctraRepeat==='1',seekingTrack=false
 const addMusic=$('addMusic'),savedTV=new Map()
 main.append(addMusic)
+let guestAdds=false,sending=null,hideSent
+const reviewPanel=$('reviewPanel')
+$('reviewClose').onclick=()=>reviewPanel.close()
+$('reviewBadge').onclick=()=>{$('reviewError').textContent='';reviewPanel.showModal()}
+function offerMessage(code){
+ return ({
+  BUSY:ui('Слишком много заявок. Попробуй чуть позже.'),
+  SPACE:ui('На ПК ведущего мало свободного места.'),
+  FORMAT:ui('Этот формат файла не поддерживается.'),
+  LIMIT:ui('Лимит на файл — 8 ГБ для видео и 256 МБ для музыки.'),
+  FULL:ui('Очередь заполнена.'),
+  DUPLICATE:ui('Эта ссылка уже в очереди.'),
+  INVALID:ui('Проверь файл или ссылку. Подойдёт YouTube или прямая HTTPS-ссылка на медиафайл.'),
+  DISABLED:ui('Ведущий отключил добавление.'),
+  STALE:ui('Заявка больше не активна.')
+ })[code]||ui('Связь с залом прервалась. Проверь очередь.')
+}
+async function offerPost(route,data,signal){
+ const chunk=data instanceof Blob,timeout=AbortSignal.timeout(chunk?75000:15000)
+ const r=await fetch(chunk?api('upload')+route:api(route),{method:'POST',
+  headers:chunk?{...headers,'Content-Type':'application/octet-stream'}:headers,
+  body:chunk?data:JSON.stringify(data),priority:'low',signal:signal?AbortSignal.any([signal,timeout]):timeout})
+ if(!r.ok)throw Object.assign(Error(),{code:await r.text(),retry:r.status===429||r.status===403||r.status>=500})
+ if(route!=='review')return r.json()
+}
+function renderReviews(rows){
+ if(!host)return
+ const badge=$('reviewBadge'),box=$('reviewRows')
+ const pending=rows.filter(row=>row.status==='pending').length
+ badge.hidden=!rows.length
+ badge.textContent=pending?ui('Заявки · ')+pending:ui('Загрузка · ')+rows.length
+ if(!rows.length&&reviewPanel.open)reviewPanel.close()
+ // Keep focus and pointer targets stable while another file uploads.
+ const existing=new Map([...box.children].map(el=>[el.dataset.key,el]))
+ for(const row of rows){
+  const key=row.id+'-'+row.status,prev=existing.get(key)
+  if(prev){
+   existing.delete(key)
+   const bar=prev.querySelector('progress')
+   if(bar)bar.value=row.offset
+   continue
+  }
+  const card=document.createElement('article')
+  card.dataset.key=key
+  function line(tag,txt){
+   const el=document.createElement(tag);el.textContent=txt;card.append(el);return el
+  }
+  line('small',row.by+'  ·  '+(row.music?ui('Музыка'):ui('Кинотеатр'))+(row.size?'  ·  '+Math.max(.1,row.size/1048576).toFixed(1)+ui(' МБ'):''))
+  line('strong',row.title).dir='auto'
+  if(row.url)line('small',row.url).dir='ltr'
+  if(row.status==='uploading'){const bar=line('progress','');bar.max=row.size;bar.value=row.offset}
+  const actions=line('div','');actions.className='row'
+  for(const accept of row.status==='pending'?[false,true]:[false]){
+   const btn=document.createElement('button')
+   btn.textContent=accept?ui('Принять'):row.status==='pending'?ui('Отклонить'):ui('Отмена')
+   if(accept)btn.className='primary'
+   btn.onclick=async()=>{
+    $('reviewError').textContent='';btn.disabled=true
+    try{await offerPost('review',{id:row.id,accept})}
+    catch(e){btn.disabled=false;$('reviewError').textContent=offerMessage(e.code)}
+   }
+   actions.append(btn)
+  }
+  box.append(card)
+ }
+ for(const el of existing.values())el.remove()
+}
+function requestFile(music){
+ const el=$('guestFile')
+ el.accept=music?'.mp3,.flac,.wav,.aac,.m4a,.wma,.ogg,.opus,.aif,.aiff':'.mp4,.mov,.webm,.m4v,.mkv,.avi,.wmv,.ts,.m2ts'
+ el.value=''
+ el.onchange=()=>{if(el.files[0])guestOffer(music,el.files[0])}
+ el.click()
+}
+const pauseOffer=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+async function guestOffer(music,file){
+ const out=$(music?'addStatus':'queueError')
+ if(!guestAdds||sending){out.textContent=offerMessage(guestAdds?'BUSY':'DISABLED');return}
+ out.textContent=''
+ const data=file?{kind:'file',name:file.name,size:file.size}:
+  {kind:'link',src:$(music?'musicUrl':'qurl').value.trim(),label:$(music?'musicLabel':'qlabel').value.trim()}
+ const abort=new AbortController(),signal=abort.signal
+ const status=$('sentState'),bar=$('sentBytes'),cancel=$('cancelOffer')
+ sending=abort
+ const form=$(music?'addLink':'queueAdd'),submit=form.querySelector('button.primary')
+ submit.disabled=true
+ let row,errors=0
+ try{
+  row=await offerPost('suggest',{action:'offer',music,...data},signal)
+  if(!file)form.reset()
+  if(music)addMusic.close();else listPanel.close()
+  clearTimeout(hideSent)
+  $('sending').hidden=false;cancel.hidden=false;bar.hidden=true
+  cancel.onclick=()=>abort.abort()
+  const check=()=>offerPost('suggest',{id:row.id,action:'status'},signal)
+  while(['pending','starting','uploading'].includes(row.status)&&!signal.aborted){
+   try{
+    if(row.status!=='uploading'){
+     status.textContent=ui('Ждём решения ведущего…')
+     await pauseOffer(1250)
+     row=await check()
+    }else{
+     bar.hidden=false
+     bar.value=100*row.offset/file.size
+     status.textContent=ui('Передача файла · ')+Math.floor(bar.value)+'%'
+     // Leave room for chat and playback. Never fan out chunks in parallel.
+     if(s.playing&&s.mode==='file'){
+      for(let i=0;i<8&&!signal.aborted&&s.playing&&bufferedAt(v.currentTime)<2;i++)await pauseOffer(500)
+     }
+     const start=performance.now()
+     const chunk=file.slice(row.offset,row.offset+row.chunkSize)
+     row=await offerPost('&offer='+row.id+'&offset='+row.offset,chunk,signal)
+     const gap=s.playing?(ping>220?1600:700):80
+     if(row.status==='uploading')await pauseOffer(Math.max(0,gap-(performance.now()-start)))
+    }
+    errors=0
+   }catch(e){
+    if(signal.aborted||typeof e.code==='string'&&e.code&&!e.retry&&e.code!=='OFFSET')throw e
+    // An acknowledgement may have been lost. Ask for the committed offset.
+    status.textContent=ui('Восстанавливаем передачу…')
+    for(;;){
+     if(++errors>5)throw e
+     await pauseOffer(800*errors)
+     try{row=await check();break}catch(retry){if(signal.aborted||typeof retry.code==='string'&&retry.code&&!retry.retry)throw retry}
+    }
+   }
+  }
+  status.textContent=row.status==='added'?(music?ui('Трек в плейлисте'):ui('Видео в очереди')):
+   row.status==='declined'?ui('Ведущий отклонил заявку'):row.status==='canceled'?ui('Заявка отменена'):offerMessage(row.code||'STALE')
+ }catch(e){
+  if(!row){out.textContent=offerMessage(e.code);return}
+  status.textContent=offerMessage(e.code)
+ }finally{
+  if(row){
+   if(row.id&&['pending','starting','uploading'].includes(row.status)){
+    try{row=await offerPost('suggest',{action:'cancel',id:row.id})
+     if(row.status==='canceled')status.textContent=ui('Заявка отменена')
+     if(row.status==='added')status.textContent=music?ui('Трек в плейлисте'):ui('Видео в очереди')
+    }catch{status.textContent=offerMessage()}
+   }
+   cancel.hidden=bar.hidden=true
+   hideSent=setTimeout(()=>$('sending').hidden=true,4200)
+  }
+  $('guestFile').value=''
+  sending=null;submit.disabled=false
+ }
+}
+if(!host){
+ $('importMusic').hidden=true
+ $('queueFile').textContent=ui('＋ С устройства')
+ $('pickTracks').querySelector('span').firstChild.textContent=ui('Выбрать файл')
+ $('musicUrl').placeholder='YouTube, https://…/song.mp3'
+ document.querySelector('[for=musicUrl]').lastChild.textContent=' '+ui('Ссылка')
+}
+for(const el of document.querySelectorAll('.guestHelp'))el.hidden=!!host
+
 $('modeTabs').hidden=!host
 for(const [id,music] of [['cinemaMode',false],['radioMode',true]]){
  $(id).onclick=async()=>{
@@ -1696,11 +1879,12 @@ function radioUI(){
  $('radioCard').hidden=!deck
  $('mixPanel').hidden=!active
  $('radioFiles').hidden=!active||!host
- $('queueAdd').hidden=active||!host
+ $('queueAdd').hidden=active||!(host||guestAdds)
+ $('radioAdd').hidden=$('mixAdd').hidden=!(host||guestAdds)
  $('listHeading').textContent=active?ui('Управление плейлистом'):ui('Очередь просмотра')
  $('unlock').textContent=active?ui('Включить звук'):ui('Смотреть со звуком')
  if(!active)return
- for(const el of ['radioPrev','radioStart','shuffle','repeat','mixShuffle','mixAdd','radioAdd','radioPlaylist'])$(el).hidden=!host
+ for(const el of ['radioPrev','radioStart','shuffle','repeat','mixShuffle','radioPlaylist'])$(el).hidden=!host
  const index=items.findIndex(i=>i.uid===s.trackId),track=items[Math.max(0,index)]
  const [name,artist]=songParts(track)
  $('trackName').textContent=name||ui('Музыка вместе')
@@ -1758,7 +1942,7 @@ function renderMix(){
    art.dataset.seed=artSeed(item.title)
    thumbnails.observe(art)
    const [name,artist]=songParts(item)
-   for(const [tag,value] of [['strong',name],['small',artist]]){
+   for(const [tag,value] of [['strong',name],['small',[artist,item.by].filter(Boolean).join(' · ')]]){
     const t=document.createElement(tag);t.textContent=value;t.dir='auto';meta.append(t)
    }
    row.append(art,meta)
@@ -1817,7 +2001,7 @@ $('repeat').onclick=()=>{
 $('musicStop').onclick=()=>{listPanel.close();$('stop').click()}
 $('musicClear').onclick=()=>$('resetRoom').click()
 function openMusic(){
- if(!host||!s.radio)return
+ if(!(host||guestAdds)||!s.radio)return
  if(listPanel.open)listPanel.close()
  $('addStatus').textContent=''
  addMusic.showModal()
@@ -1845,10 +2029,11 @@ async function radioRequest(action,config){
 }
 $('radioAdd').onclick=$('mixAdd').onclick=$('moreMusic').onclick=openMusic
 $('closeMusic').onclick=()=>addMusic.close()
-$('pickTracks').onclick=()=>radioRequest('add')
+$('pickTracks').onclick=()=>host?radioRequest('add'):requestFile(true)
 $('addLink').onsubmit=e=>{
  e.preventDefault()
  const src=$('musicUrl').value.trim().replace(/^"(.*)"$/,'$1'),label=$('musicLabel').value.trim()
+ if(!host)return guestOffer(true)
  if(/^[a-z]:[\\/]/i.test(src))return radioRequest('path',{path:src,label})
  if(!/^https:\/\//i.test(src)){$('addStatus').textContent=ui('Вставь HTTPS-ссылку или полный путь к файлу.');return}
  radioRequest('link',{src,label})
@@ -1876,7 +2061,6 @@ function youtubeUrl(raw){
  try{return /^(?:(?:www|music|m)\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(new URL(raw).hostname)}catch{return false}
 }
 $('queueButton').onclick=()=>{renderEditor();listPanel.showModal();if(host&&!s.radio)qurl.focus()}
-$('queueAdd').hidden=!host
 $('queueClose').onclick=()=>listPanel.close()
 async function nextItem(uid,ended=false){
  if(!host||advancing)return
@@ -1903,11 +2087,12 @@ function renderQueue(rows){
 }
 function renderEditor(){
  const rows=items,box=$('queueList')
+ $('saveHint').hidden=!host||!s.radio||!rows.some(i=>i.temporary)
  box.replaceChildren()
  if(!rows.length)box.textContent=ui('Очередь пока пуста')
- rows.forEach(({title,uid},i)=>{
+ rows.forEach(({title,uid,by},i)=>{
   const row=document.createElement('div'),label=document.createElement('span')
-  row.className=s.radio&&s.trackId===uid?'row current':'row';label.className='grow';label.textContent=(i+1)+'. '+title;row.append(label)
+  row.className=s.radio&&s.trackId===uid?'row current':'row';label.className='grow';label.textContent=(i+1)+'. '+title+(by?' · '+by:'');row.append(label)
   if(host)for(const [action,symbol,name] of [['play','▶',s.radio?ui('Слушать сейчас'):ui('Смотреть сейчас')],['up','↑',ui('Выше')],['down','↓',ui('Ниже')],['remove','×',ui('Убрать')]]){
    const b=document.createElement('button')
    b.textContent=symbol;b.title=name;b.setAttribute('aria-label',name)
@@ -1921,6 +2106,7 @@ function renderEditor(){
 $('nextItem').onclick=()=>nextItem()
 async function enqueue(file){
  if(s.radio)return openMusic()
+ if(!host)return file?requestFile(false):guestOffer(false)
  $('queueError').textContent=''
  try{
   if(!file&&!youtubeUrl(qurl.value)&&!/^https:\/\//i.test(qurl.value))throw Error(ui('Нужна HTTPS-ссылка.'))
@@ -2116,7 +2302,8 @@ function closeFileStream(){
 // seekable window of the existing MP4 fragments, without re-encoding them.
 function attachFragments(url,type){
  const source=new MediaSource(),controller=new AbortController(),signal=controller.signal
- const job=fileStream={controller,url:URL.createObjectURL(source),meter:streamMeter()}
+ const job=fileStream={controller,url:URL.createObjectURL(source),meter:streamMeter(),
+  received:Date.now(),rev:s.rev,audio:audioIndex,rate:localRate}
  const fallback=(networkError=false)=>{
   if(fileStream!==job)return
   if((guestFx||networkError)&&(s.rate||localRate)&&!s.radio&&retries<2){
@@ -2148,7 +2335,11 @@ function attachFragments(url,type){
    }
    for(;;){
     if(signal.aborted)return
-    if(bufferedAt(v.currentTime)>(v.paused?5:nowUnderLoad()?5:11)){
+    const policy=buffers()
+    if(bufferedAt(v.currentTime)>(v.paused?policy.paused:policy.ahead)){
+     // Local flow control is not a slow connection. Restart the throughput
+     // sample once the application resumes reading from the network.
+     job.meter=streamMeter()
      await new Promise(r=>setTimeout(r,200));continue
     }
     const chunk=await reader.read().catch(()=>null)
@@ -2160,6 +2351,7 @@ function attachFragments(url,type){
      if(source.readyState==='open')source.endOfStream()
      return
     }
+    job.received=Date.now()
     job.meter.receive(value.byteLength,performance.now())
     if(v.currentTime>30&&sb.buffered.length&&sb.buffered.start(0)<v.currentTime-28)
      await update(()=>sb.remove(0,v.currentTime-18))
@@ -2171,6 +2363,15 @@ function attachFragments(url,type){
  v.src=job.url
 }
 function seekStream(t){
+ // State echoes can arrive while a cold seek or resume is still filling.
+ // Reuse that request for a nearby forward target, never across revisions,
+ // switched audio tracks, bitrate changes, missing ranges or a stalled read.
+ if(fileStream&&!fileStream.controller.signal.aborted&&fileStream.rev===s.rev&&
+    fileStream.audio===audioIndex&&fileStream.rate===localRate&&
+    Date.now()-fileStream.received<2400&&t>=elapsed()&&t-elapsed()<.8){
+  const end=elapsed()+bufferedAt(v.currentTime)
+  if(t>=end-.08&&t-end<.65)return
+ }
  closeFileStream()
  lastLoad=loadStarted=progressAt=Date.now();base=Math.max(0,Math.min(t,s.duration-.1))
  const url=api('video')+'&rev='+s.rev+'&from='+base+'&audio='+audioIndex+'&limit='+localRate
@@ -2271,14 +2472,15 @@ function tick(force=false){
  if(s.mode==='live'){
   if(s.src!==id&&stamp&&v.buffered.length){
    const end=v.buffered.end(v.buffered.length-1),lag=end-v.currentTime
-   const age=(now+offset-stamp)/1000,behind=age-v.currentTime,goal=buffers()
+   const age=(now+offset-stamp)/1000,behind=age-v.currentTime,goal=buffers().target
    const speed=liveMeter?.speed(performance.now())
    const fallingBehind=speed>0&&speed<.85*(liveLimit||s.liveRate)&&behind>goal+1.7&&lag<.65
    if((behind>goal+3&&lag<1||behind>goal+1.6&&lag<.4&&congested>=2||fallingBehind)&&now-lastRecovery>8000){
     lastRecovery=now;reconnectLive(true);return
    }
-   if(behind>goal+.65&&!v.seeking&&lag>.8&&now-lastJump>2200){
-    lastJump=now;v.currentTime=Math.max(v.currentTime,Math.min(end-.55,age-goal))
+   const landing=Math.min(end-Math.max(.55,goal*.72),age-goal)
+   if(behind>goal+.65&&!v.seeking&&landing>v.currentTime+.35&&now-lastJump>2200){
+    lastJump=now;v.currentTime=landing
    }
    if(v.readyState>=2&&age>=goal&&(lag>=Math.min(goal*.65,1.8)||age>goal+1))start()
    $('info').textContent=ui('Эфир · ')+((liveLimit||s.liveRate)?(liveLimit||s.liveRate)+ui(' Мбит/с'):ui('Исходное разрешение'))+ui(' · Задержка ≈ ')+Math.max(0,behind).toFixed(1)+ui(' с · Буфер ')+Math.max(0,lag).toFixed(1)+ui(' с')
@@ -2290,8 +2492,8 @@ function tick(force=false){
  const runNow=s.playing&&now+offset>=s.at
  if(!runNow&&!v.paused){ignorePipUntil=Date.now()+350;v.pause()}
  const ahead=bufferedAt(v.currentTime)
- const goal=host ? .25:Math.max(buffers(),now-lastPressure<12000?1.45:0)
- if(!host&&retries<4&&s.playing&&!s.radio&&s.mode==='file'&&s.duration&&now-lastRecovery>5500&&now-loadStarted>3800){
+ const goal=host ? .25:Math.max(buffers().target,now-lastPressure<12000?1.45:0)
+ if(!host&&retries<4&&runNow&&!s.radio&&s.mode==='file'&&s.duration&&now-lastRecovery>5500&&now-loadStarted>3800){
   if((diff>2.8&&ahead<diff||now<badUntil&&ahead<.7&&diff>.55&&waitingSince&&now-waitingSince>800)&&(localRate||s.rate||s.bitrate)>.75){
    refreshVideo(true,fileStream?.meter.speed(performance.now()));return
   }
@@ -2309,26 +2511,29 @@ function tick(force=false){
    }
   }else healthyAt=0
  }
- const smooth=!host&&!s.radio&&!/Firefox\//.test(navigator.userAgent)
- const hard=force||!s.playing||drift>(host?1.35:smooth ? .95 : .45)
- if(!v.seeking&&hard&&drift>(force&&!s.playing ? .12:.38)&&(force||now-lastJump>2600)){
-  if(!s.convert&&(force||diff<0||ahead>diff+.15||drift>2.5)){
+ const cold=fileStream&&runNow&&now-lastLoad<4300&&lastJump<lastLoad
+ const plan=playbackPlan({delta:diff,ahead,remaining:total()-target,goal,playing:s.playing,force,cold,
+  host,radio:s.radio,firefox:/Firefox\//.test(navigator.userAgent),rate:v.playbackRate})
+ if(!v.seeking&&plan.jump&&(force||now-lastJump>2600)){
+  if(!s.convert&&(force||plan.canLand||drift>2.5)){
    v.currentTime=target;lastJump=now
-  }else if(s.convert&&(diff<0||ahead>diff+Math.min(1.7,goal)||total()-target<goal)&&seekCached(target)){
+  }else if(s.convert&&plan.canLand&&seekCached(target)){
    return
   }else if(s.convert&&retries<4&&drift>1.8&&runNow&&now-lastLoad>7200&&(diff<0||ahead<diff+.3)){
    seekStream(target+Math.min(3,drift*.7));return
   }
  }
- // Avoid repeated audio time stretching on the host and Firefox.
- if(smooth&&now-lastSmooth>700){
-  const speed=runNow&&ahead>.85&&drift>(v.playbackRate===1 ? .105 : .055)&&drift<1.1?1+Math.sign(diff)*(drift>.4?.04:.02):1
+ if(!host&&!s.radio&&now-lastSmooth>700){
+  const speed=runNow&&!plan.jump?plan.speed:1
   if(v.playbackRate!==speed)v.playbackRate=speed
   lastSmooth=now
  }
  if(runNow&&target<total()&&v.paused&&!locked&&!v.seeking){
   if(!holdSince)holdSince=now
   // Realign before starting the audio clock if a new fragment arrived late.
+  if(plan.catchUp&&v.readyState>=2&&seekCached(elapsed()+plan.catchUp)){
+   start();return
+  }
   if(fileStream&&diff>.25&&ahead>diff+goal&&now-lastJump>400&&seekCached(target))return
   if((!s.convert||diff>-.1)&&v.readyState>=2&&(ahead>=goal||total()-target<goal||now-holdSince>1100&&(ahead>.45||!fileStream)))start()
  }
@@ -2648,16 +2853,29 @@ async function forward(peer,channel,d){
 }
 function fxParts(url,signal){
  const key=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('')
- let seq=0,part,received=0
+ let seq=0,part,received=0,pending
+ // The server advances its sequence number before sending each finite
+ // response. Once its headers arrive, one look-ahead request can overlap
+ // the current body. Never speculate further, reorder bytes or retry a seq.
+ const request=async n=>{
+  const path=(n?api('part'):url)+'&part='+key+'&seq='+n
+  const r=await fetch(path,{signal,cache:'no-store',redirect:'error',priority:'low'})
+  if(r.status===204)return null
+  if(!r.ok||!r.headers.get('Content-Type')?.startsWith('application/octet-stream'))throw Error('fxTunnel')
+  return r.body.getReader()
+ }
  return new Response(new ReadableStream({
   async pull(controller){
    for(;;){
     if(!part){
-     const path=(seq?api('part'):url)+'&part='+key+'&seq='+seq
-     const response=await fetch(path,{signal,cache:'no-store',redirect:'error',priority:'low'})
-     if(response.status===204){controller.close();return}
-     if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/octet-stream'))throw Error('fxTunnel')
-     part=response.body.getReader();received=0
+     part=await (pending||request(seq))
+     if(!part){controller.close();return}
+     signal.throwIfAborted()
+     received=0
+     pending=request(seq+1)
+     // A queued request may fail before its turn, including on a seek.
+     // Keep the rejection for the next pull without an unhandled event.
+     pending.catch(()=>{})
     }
     const {value,done}=await part.read()
     if(!done){received+=value.byteLength;controller.enqueue(value);return}

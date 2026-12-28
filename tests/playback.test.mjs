@@ -2,7 +2,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {adaptiveRates} from '../delivery.mjs'
-import {streamMeter,clockShift,chooseStep} from '../playback.mjs'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {streamMeter,clockShift,chooseStep,bufferPolicy,playbackPlan,recoveryLead} from '../playback.mjs'
 
 test('A measured 2.4 Mbps stream skips the unsustainable 3 Mbps step',()=>{
  const slow=streamMeter(),fast=streamMeter()
@@ -38,4 +40,104 @@ test('Clock synchronization tolerates a 15 second clock difference and asymmetri
  const burst=Array.from({length:10},()=>({rtt:780,shift:-14600}))
  assert.equal(clockShift([...steady,...burst],-15000),-15000)
  assert.ok(Math.abs(clockShift(burst,-15000)+15000)<=18)
+})
+
+test('Consistent high RTT adds read-ahead without imposing a multi-second start delay',()=>{
+ const samples=(...values)=>values.map(rtt=>({rtt}))
+ const low=bufferPolicy(samples(22,21,24,23),false,false,false)
+ const slow=bufferPolicy(samples(320,335,327,334),false,false,false)
+ const spike=bufferPolicy(samples(22,21,24,23,1800),false,false,false)
+ const jitter=bufferPolicy(samples(220,670,900,520,490,300),false,true,true)
+ assert.ok(slow.ahead>low.ahead&&slow.paused>low.paused)
+ assert.ok(slow.target<1&&slow.target>low.target)
+ assert.ok(spike.target<.7)
+ assert.ok(jitter.target>slow.target&&jitter.target<=1.7)
+ assert.ok(jitter.ahead<=20)
+ assert.ok(bufferPolicy(samples(400,500,2200),true,true,true).target<=2.6)
+})
+
+test('Cold-seek catch-up preserves buffered frames and normal viewing does not jump early',()=>{
+ const start={delta:.72,ahead:.92,remaining:100,goal:.58,playing:true,cold:true,rate:1}
+ const partial=playbackPlan(start)
+ assert.ok(partial.catchUp>0&&partial.catchUp<start.delta)
+ assert.ok(start.ahead-partial.catchUp>=.42)
+ assert.equal(partial.canLand,false)
+ const warm=playbackPlan({...start,ahead:1.55})
+ assert.equal(warm.canLand,true)
+ assert.equal(warm.jump,true)
+ assert.equal(warm.catchUp,start.delta)
+ assert.equal(playbackPlan({...start,cold:false,ahead:1.55}).jump,false)
+ assert.equal(playbackPlan({...start,ahead:.3}).catchUp,0)
+ assert.equal(playbackPlan({...start,delta:-.65}).catchUp,0)
+})
+
+test('A small drift is corrected smoothly only where supported and with data to spare',()=>{
+ const playback={delta:.28,ahead:1.4,remaining:10,goal:.7,playing:true,rate:1}
+ assert.equal(playbackPlan(playback).speed,1.02)
+ assert.equal(playbackPlan({...playback,delta:-.25}).speed,.98)
+ for(const change of [{firefox:true},{radio:true},{host:true},{ahead:.5},{playing:false}]){
+  assert.equal(playbackPlan({...playback,...change}).speed,1)
+ }
+ assert.equal(playbackPlan({...playback,delta:2,ahead:2.1}).canLand,false)
+ assert.equal(playbackPlan({...playback,delta:2,ahead:2.1,remaining:.1}).canLand,true)
+})
+
+// Run only these small client functions, with in-memory streams, no browser or network.
+const page=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+function clientFunction(name,end,context){
+ const first=page.indexOf('function '+name+'(')
+ const last=page.indexOf(end,first)
+ assert.ok(first>0&&last>first)
+ return runInNewContext(page.slice(first,last)+'\n'+name,context)
+}
+
+test('A repeated sync reuses a seek already in flight but cannot cross audio, bitrate or revision changes',()=>{
+ const job={controller:new AbortController(),audio:2,rate:3,rev:4,received:Date.now()}
+ const ctx={fileStream:job,elapsed:()=>50,bufferedAt:()=>0,v:{currentTime:0},
+  s:{rev:4},localRate:3,audioIndex:2,closeFileStream(){throw Error('restart')}}
+ const seek=clientFunction('seekStream','function control(',ctx)
+ seek(50.42)
+ // A user seek just beyond a mature buffer still needs a new request.
+ ctx.bufferedAt=()=>10
+ assert.throws(()=>seek(60.42),/restart/)
+ ctx.bufferedAt=()=>0
+ assert.throws(()=>seek(49),/restart/)
+ assert.throws(()=>seek(53),/restart/)
+ for(const change of [{audio:3},{rate:6},{rev:6},{received:Date.now()-3500}]){
+  ctx.fileStream={...job,...change}
+  assert.throws(()=>seek(50.42),/restart/)
+ }
+})
+
+test('Tunnel prefetch overlaps only one part, preserves order and stops at EOF',async()=>{
+ const requested=[],parts=[]
+ const fxParts=clientFunction('fxParts','async function transport(',{
+  fetch:async path=>{
+   const seq=Number(new URL(path,'https://room.invalid').searchParams.get('seq'))
+   requested.push(seq)
+   if(seq===2)return new Response(null,{status:204})
+   const stream=new ReadableStream({start(c){parts[seq]=c}})
+   return new Response(stream,{headers:{'Content-Type':'application/octet-stream'}})
+  },
+  crypto:globalThis.crypto,Response,ReadableStream,api:path=>'/'+path+'?id=guest'
+ })
+ const response=fxParts('/video?id=guest',new AbortController().signal)
+ const done=response.arrayBuffer()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(requested,[0,1])
+ parts[1].enqueue(Uint8Array.of(3,4));parts[1].close()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(requested,[0,1])
+ parts[0].enqueue(Uint8Array.of(1,2));parts[0].close()
+ assert.deepEqual([...new Uint8Array(await done)],[1,2,3,4])
+ assert.deepEqual(requested,[0,1,2])
+})
+
+test('Recovery reserves a measured round trip and transfer time without waiting a fixed 3.2 s',()=>{
+ const measured=recoveryLead(359,2.4,1.5,.9,true)
+ assert.ok(measured>1.5&&measured<1.65)
+ assert.ok(recoveryLead(40,2.4,1.5,.9,true)<measured)
+ assert.ok(recoveryLead(359,1.5,1.5,.9,true)>measured)
+ assert.ok(recoveryLead(40,undefined,6,.6,false)>.8)
+ assert.equal(recoveryLead(5000,1.2,3,1.7,true),3.2)
 })

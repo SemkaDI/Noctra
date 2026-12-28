@@ -21,7 +21,7 @@ test('Offline signed test archive installs alongside the original', {skip:proces
   await copyFile('runtime/Unpack.exe',path.join(root,'runtime','Unpack.exe'))
   await copyFile('Noctra.exe',path.join(app,'Noctra.exe'))
   await copyFile('package.json',path.join(app,'package.json'))
-  for(const file of ['runtime/node.exe','runtime/Picker.exe','runtime/ffmpeg.exe','runtime/ffprobe.exe','runtime/Unpack.exe','server.mjs','index.html','playback.mjs','english.json'])
+  for(const file of ['runtime/node.exe','runtime/Picker.exe','runtime/ffmpeg.exe','runtime/ffprobe.exe','runtime/Unpack.exe','server.mjs','index.html','playback.mjs','contributions.mjs','uploads.mjs','english.json'])
    await writeFile(path.join(app,file),'test stub')
   await writeFile(path.join(root,'package.json'),'{"name":"noctra","version":"0.2.1"}')
   for(const dir of [root,app])await writeFile(path.join(dir,'update-key.pem'),pub)
@@ -29,7 +29,7 @@ test('Offline signed test archive installs alongside the original', {skip:proces
   const name='NOCTRA-v'+v+'-Windows-x64.zip'
   const url='https://github.com/SemkaDI/Noctra/releases/download/v'+v+'/'+name
   const zip=path.join(root,'fixture.zip')
-  execFileSync('tar.exe',['-a','-cf',zip,'Noctra.exe','runtime','server.mjs','package.json','index.html','playback.mjs','english.json','update-key.pem'],{cwd:app,windowsHide:true})
+  execFileSync('tar.exe',['-a','-cf',zip,'Noctra.exe','runtime','server.mjs','package.json','index.html','playback.mjs','contributions.mjs','uploads.mjs','english.json','update-key.pem'],{cwd:app,windowsHide:true})
   const bytes=await readFile(zip)
   const digest=createHash('sha256').update(bytes).digest('hex')
   const sig=sign(null,Buffer.from(name+'\n'+digest+'\n'),privateKey)

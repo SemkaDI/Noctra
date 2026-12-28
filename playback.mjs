@@ -39,3 +39,52 @@ export function clockShift(probes,previous){
  const delta=best[0].rtt<80?45:18
  return previous+Math.min(delta,Math.max(-delta,candidate-previous))
 }
+
+// Separate the start threshold from the amount of media retained ahead.
+// A long but consistent round trip warrants prefetch, not a long startup.
+// Use recent percentiles so one delayed request doesn't dominate for 35 s.
+export function bufferPolicy(probes,live,missed,loaded){
+ const samples=probes.slice(-8).map(p=>p.rtt).sort((a,b)=>a-b)
+ const at=q=>samples[Math.floor((samples.length-1)*q)]||0
+ const latency=Math.min(900,at(.5))/1000
+ const variation=Math.min(.75,(at(.85)-at(.15))/1000)
+ const unstable=Boolean(missed||loaded)
+ const cushion=variation*1.35+(unstable ? .35 : 0)
+ const target=live?Math.min(2.6,.76+latency*1.35+cushion)
+                  :Math.min(1.7,.58+latency*.9+cushion)
+ const ahead=Math.min(20,11+Math.ceil(latency*9+variation*8)+(unstable?2:0))
+ return {target,ahead,paused:Math.max(9,ahead-3)}
+}
+
+// Positive delta means the viewer is behind. A jump is useful only when
+// the landing point has enough playable data to avoid an immediate stall.
+export function playbackPlan({delta,ahead,remaining,goal,playing,force,host,radio,firefox,rate,cold}){
+ const drift=Math.abs(delta)
+ const smooth=!host&&!radio&&!firefox
+ const reserve=Math.min(1.7,goal,Math.max(0,remaining-.08))
+ const canLand=delta<0||ahead>=delta+reserve
+ // On a cold seek the decoder can arrive a few hundred ms after the
+ // shared start. Align before the first sound, preserving at least one
+ // full fragment. Do not lose several seconds to a gradual correction.
+ const catchUp=cold&&delta>.25&&ahead>=goal
+  ?Math.min(delta,ahead-Math.max(.42,goal*.75)):0
+ const hard=force||!playing||cold&&delta>.45&&canLand||drift>(host?1.35:smooth ? .95 : .5)
+ const jump=hard&&drift>(force&&!playing ? .12 : .38)
+ // Don't hurry a viewer toward a nearly empty buffer. Preserve normal
+ // playback on Firefox, the host and music tracks.
+ let speed=1
+ const enough=delta<0||ahead>Math.max(.85,goal)
+ if(smooth&&playing&&enough&&drift>(rate===1 ? .105 : .055)&&drift<1.1)
+  speed=1+Math.sign(delta)*(drift>.4 ? .04 : .02)
+ return {jump,canLand,speed,catchUp:catchUp>.12?catchUp:0}
+}
+
+// A restart seeks a little ahead of the room clock to cover encoder startup,
+// a single round trip and the time it takes to fetch the next playable span.
+// The player still checks actual buffered media before it starts.
+export function recoveryLead(ping,mbps,rate,goal,reduce){
+ const rtt=Math.min(1,Math.max(0,ping||0)/1000)
+ const ratio=rate>0&&mbps>0?Math.min(1.35,(rate+.16)/mbps):1
+ const seconds=reduce?Math.max(1.45,goal):goal
+ return Math.min(3.2,.22+rtt+Math.max(.35,seconds*ratio))
+}

@@ -1,12 +1,13 @@
 // Copyright (C) 2026 Semka
 // SPDX-License-Identifier: GPL-3.0-only
+import {submissions} from './contributions.mjs'
 import {mixOrder,restoreOrder,addTracks,parkedState,audioLink} from './music.mjs'
 import {participants,fits,expire} from './presence.mjs'
 import {updater} from './update.mjs'
 const updates=updater(process.cwd(),process.env.LOCALAPPDATA||os.homedir())
 import {identify,working,selectEncoder,encodeStream} from './hardware.mjs'
 import {PassThrough} from 'node:stream'
-import {streamMeter,chooseStep,clockShift} from './playback.mjs'
+import {streamMeter,chooseStep,clockShift,bufferPolicy,playbackPlan,recoveryLead} from './playback.mjs'
 import {deliver,sendPart,menuRates,adaptiveRates,viewerRate,frameSize} from './delivery.mjs'
 import {installed,loginFx,startFx,admit,guestServer} from './tunnel.mjs'
 import {connect,watchExit,settings,saveSettings} from './connection.mjs'
@@ -62,7 +63,7 @@ function trackList(streams,type){
   return {index,label:[name,extra,t.channels?t.channels+' кан.':''].filter(Boolean).join(' · '),codec:t.codec_name,preferred:!!t.disposition?.default}
  })
 }
-async function openMovie(input,compat,autoplay=false){
+async function openMovie(input,compat,autoplay=false,sharedTitle=''){
  const signal=busy.signal
  const real=localMedia(input.trim().replace(/^"|"$/g,''))
  const ext=path.extname(real).toLowerCase()
@@ -82,7 +83,7 @@ async function openMovie(input,compat,autoplay=false){
  const rate=duration>0&&((['funnel','fx'].includes(mode)&&(bitrate>6||convert))||(mode==='radmin'&&(bitrate>8||convert)))?6:0
  const stat=fs.statSync(real)
  const identity=movieId(real.toLowerCase()+'|'+stat.size+'|'+stat.mtimeMs)
- change('file',path.basename(real),'',ext==='.webm'&&!convert?'video/webm':'video/mp4',{convert,duration,rate,bitrate,audios,subs,movieKey:key(),defaultAudio:Math.max(0,audios.findIndex(t=>t.preferred))},autoplay,identity)
+ change('file',sharedTitle||path.basename(real),'',ext==='.webm'&&!convert?'video/webm':'video/mp4',{convert,duration,rate,bitrate,audios,subs,movieKey:key(),defaultAudio:Math.max(0,audios.findIndex(t=>t.preferred))},autoplay,identity)
  file=real
 }
 // Pull the same MP4 in finite HTTP responses for proxies that buffer a long response.
@@ -135,7 +136,7 @@ let gate=null
 let funnel=null,approval='',progress=''
 function viewers(req,res){
  const pathname=req.url.split('?')[0]
- const allowed=req.method==='POST'?['/entry','/chat','/sync','/leave','/rtc']:
+ const allowed=req.method==='POST'?['/entry','/chat','/sync','/leave','/rtc','/suggest','/upload']:
   req.method==='GET'?['/','/favicon.ico','/events','/time','/video','/part','/watch','/subtitles']:
   req.method==='HEAD'?['/video']:[]
  if(!allowed.includes(pathname)||req.headers['sec-fetch-site']==='cross-site'&&pathname!=='/'){
@@ -241,7 +242,7 @@ let room=key()
 const appVersion=JSON.parse(fs.readFileSync(new URL('./package.json',import.meta.url),'utf8')).version
 const english=JSON.parse(fs.readFileSync(new URL('./english.json',import.meta.url),'utf8'))
 const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').replace('{{VERSION}}',appVersion)
- .replace('/* playback helpers */',()=>[streamMeter,chooseStep,clockShift].join('\n'))
+ .replace('/* playback helpers */',()=>[streamMeter,chooseStep,clockShift,bufferPolicy,playbackPlan,recoveryLead].join('\n'))
  .replace('{{ENGLISH}}',()=>JSON.stringify(english).replaceAll('<','\\u003c'))
  .replace('{{VIDEO_RATES}}',JSON.stringify({menuRates,adaptiveRates}))
 const localTabs=new Set()
@@ -382,7 +383,7 @@ async function radioDialog(action,signal){
  return stdout.split(/\r?\n/).filter(Boolean)
 }
 function exportList(){
- return {format:'noctra-radio',version:1,tracks:playlist.map(t=>t.mode==='file'?{file:t.path,title:t.title}:t.mode==='url'?{url:t.src,title:t.title}:{youtube:'https://youtu.be/'+t.src,title:t.title.slice('YouTube · '.length)})}
+ return {format:'noctra-radio',version:1,tracks:playlist.filter(t=>!t.temporary).map(t=>t.mode==='file'?{file:t.path,title:t.title}:t.mode==='url'?{url:t.src,title:t.title}:{youtube:'https://youtu.be/'+t.src,title:t.title.slice('YouTube · '.length)})}
 }
 function importList(config){
  if(config?.format!=='noctra-radio'||config.version!==1||!Array.isArray(config.tracks)||!config.tracks.length||config.tracks.length>500)throw Error()
@@ -399,8 +400,36 @@ function nextIndex(d){
  return isRadio()?upcoming.findIndex(item=>item.uid===state.trackId)+1:0
 }
 
-function publicQueue(){return upcoming.map(({uid,title,mode})=>({uid,title,mode}))}
+function publicQueue(){return upcoming.map(({uid,title,mode,by,temporary})=>({uid,title,mode,by,temporary}))}
+function addContribution(music,item){
+ const target=music?playlist:filmQueue
+ if(target.length>=(music?500:100))throw Object.assign(Error(),{code:'FULL'})
+ if(item.mode!=='file'&&target.some(t=>t.mode===item.mode&&t.src===item.src))throw Object.assign(Error(),{code:'DUPLICATE'})
+ const entry={...item,uid:key()}
+ if(music)addTracks(playlist,[entry],unmixed,music===isRadio()?state.trackId:pausedModes.get(true)?.snapshot.trackId)
+ else target.push(entry)
+ if(music===isRadio())publishQueue()
+}
+const requests=submissions({
+ root:os.tmpdir(),parseLink,append:addContribution,
+ changed(list){for(const [res,c] of clients)if(c.admin)send(res,'requests',list)}
+})
+process.once('exit',()=>requests.close())
+let collecting=false
+function collectMedia(){
+ if(collecting)return
+ collecting=true
+ setImmediate(()=>{
+  collecting=false
+  requests.collect([file,...[...pausedModes.values()].map(item=>item.file),...filmQueue.map(t=>t.path),...playlist.map(t=>t.path)])
+ })
+}
+function offerError(done,error){
+ const code=['INVALID','SPACE','BUSY','FORMAT','LIMIT','DISABLED','OFFSET','STALE','FULL','DUPLICATE'].includes(error.code)?error.code:'INVALID'
+ return done(code==='DISABLED'?403:code==='BUSY'?429:409,code)
+}
 function publishQueue(){
+ collectMedia()
  if(playlist.length<2)unmixed=null
  broadcast('mix',isRadio()&&!!unmixed)
  broadcast('queue',publicQueue())
@@ -435,7 +464,7 @@ async function advance(d){
   if(d.ended){remember(true);currentMovie=''}
   if(isRadio()&&item.mode==='url')change('url',item.title,item.src,'',{trackId:item.uid},true)
   else if(isRadio())await playAudio(item,job.signal)
-  else if(item.mode==='file')await openMovie(item.path,false,true)
+  else if(item.mode==='file')await openMovie(item.path,false,true,item.temporary?item.title:'')
   else change(item.mode,item.title,item.src,'',{},true)
   if(!isRadio()&&!job.signal.aborted){upcoming.splice(index,1);publishQueue()}
  }finally{if(busy===job)busy=false}
@@ -455,6 +484,7 @@ function startLead(t,seek){
  return warm?lead:Math.min(950,lead+560)
 }
 function releaseMedia(){
+ collectMedia()
  for(const item of captions.values())item.kill?.();captions.clear()
  for(const r of listeners)r.end()
  listeners.clear()
@@ -519,7 +549,7 @@ async function handler(req,res){
    localTabs.add(tab)
    if(localTabs.size>64)localTabs.delete(localTabs.values().next().value)
   }
-  return done(200,JSON.stringify({room,ip,mode,protected:gate?.protected,settings:settings(),networks:networks()}))
+  return done(200,JSON.stringify({room,ip,mode,protected:gate?.protected,settings:{...settings(),guestAdds:requests.enabled},networks:networks()}))
  }
  const id=q.get('id')
  const guest=req.socket.server!==server
@@ -542,11 +572,12 @@ async function handler(req,res){
   }else{
    if(!member||member.person!==session.person)return done(403)
    if(req.method==='POST'){
-    if(!['/chat','/sync','/leave','/rtc'].includes(p))return done(403)
+    if(!['/chat','/sync','/leave','/rtc','/suggest','/upload'].includes(p))return done(403)
     const now=Date.now()
-    member.posts=(member.posts||[]).filter(t=>now-t<2000)
-    if(member.posts.length>=10)return done(429)
-    member.posts.push(now)
+    const group=p==='/upload'?'writes':'posts'
+    member[group]=(member[group]||[]).filter(t=>now-t<2000)
+    if(member[group].length>=(group==='writes'?32:10))return done(429,'BUSY')
+    member[group].push(now)
    }
    if(['/watch','/video','/subtitles'].includes(p)){
     member.starts=(member.starts||[]).filter(t=>Date.now()-t<10000)
@@ -577,6 +608,10 @@ async function handler(req,res){
  if(p==='/settings'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
   if(q.get('encoder')&&q.get('encoder')!=='cpu')await identify(ffmpeg)
   saveSettings(q)
+  if(q.has('guestAdds')){
+   requests.setEnabled(q.get('guestAdds')==='true')
+   broadcast('guestAdds',requests.enabled)
+  }
   report()
   return done()
  }
@@ -631,6 +666,7 @@ async function handler(req,res){
     setTimeout(()=>{if(state.rev===rev&&![...clients.values()].some(x=>x.admin&&x.id===id))change('empty')},8000)
    }
   })
+  send(res,'guestAdds',requests.enabled)
   send(res,'state',{...state,serverNow:Date.now()});send(res,'mix',isRadio()&&!!unmixed);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
  }
  if(p==='/time'){
@@ -716,6 +752,14 @@ async function handler(req,res){
  }
  if(p==='/watch'&&state.mode==='live')return watchLive(req,res,relay||id,q)
  if(req.method!=='POST'||req.headers['x-zal']!=='1')return done(403)
+ if(p==='/upload'){
+  const c=current?.[1]
+  if(!guest||!c||!requests.enabled||req.headers['content-type']!=='application/octet-stream')return done(403)
+  const size=Number(req.headers['content-length'])
+  if((req.headers['content-length']!==undefined&&(!Number.isSafeInteger(size)||size<=0||size>1048576))||!/^\d+$/.test(q.get('offset')||''))return done(413,'INVALID')
+  try{return done(200,JSON.stringify(await requests.write(c,q.get('offer'),Number(q.get('offset')),req)))}
+  catch(e){if(!req.complete)req.resume();return offerError(done,e)}
+ }
  const maxBody=guest?(p==='/rtc'?24576:8192):p==='/chunk'?16000000:p==='/playlist'?2100000:65536
  if(Number(req.headers['content-length'])>maxBody)return done(413)
  let chunks=[],length=0
@@ -728,6 +772,15 @@ async function handler(req,res){
  const d=JSON.parse(body.toString()), c=[...clients.values()].find(x=>x.id===id&&x.guest===guest)
  if(!d||typeof d!=='object'||Array.isArray(d))return done(400)
  if(!c)return done(409,'Нет соединения')
+ if(p==='/suggest'&&guest){
+  if(current?.[1]!==c)return done(403)
+  try{return done(200,JSON.stringify(requests.submit(c,d)))}
+  catch(e){return offerError(done,e)}
+ }
+ if(p==='/review'&&admin){
+  try{await requests.review(d);return done()}
+  catch(e){return offerError(done,e)}
+ }
  if(p==='/rtc'){
   if(!['live','file'].includes(state.mode)||state.radio||state.rev!==d.rev||
    !/^[a-f0-9]{32}$/.test(d.tag)||typeof d.sdp!=='string'||d.sdp.length>20000)return done(400)
@@ -770,6 +823,7 @@ async function handler(req,res){
   const job=radioPicker=new AbortController()
   try{
    if(d.action==='save'&&playlist.length){
+    if(playlist.every(t=>t.temporary))return done(400,'Временные файлы гостей не сохраняются в JSON.')
     const [dest]=await radioDialog('save',job.signal)
     if(!dest)return done()
     if(!/\.json$/i.test(dest))return done(400,'Выбери файл .json')
@@ -778,6 +832,7 @@ async function handler(req,res){
    }
    if(d.action==='import'){
     const tracks=importList(d.config)
+    requests.reset(true)
     unmixed=null;playlist.splice(0,playlist.length,...tracks)
     change('empty','','','',{reset:true});publishQueue()
     return done(200,'Загружено треков · '+tracks.length)
@@ -805,6 +860,7 @@ async function handler(req,res){
   radioPicker?.abort();radioPicker=null; if(busy)busy.abort()
   busy=false
   if(isRadio())unmixed=null
+  requests.reset(isRadio())
   upcoming.length=0
   publishQueue()
   change('empty','','','',{reset:true})
@@ -825,11 +881,11 @@ async function handler(req,res){
   const job=busy=new AbortController()
   try{
    const name=d.compat?file:d.path||await choose(job.signal)
-   if(name&&!job.signal.aborted)await openMovie(name,!!d.compat)
+   if(name&&!job.signal.aborted)await openMovie(name,!!d.compat,false,d.compat?state.title:'')
   }catch{return done(400,'Не удалось открыть видео. Проверь путь, доступ к файлу и установку FFmpeg.')}
   finally{if(busy===job)busy=false}
  }
- else if(p==='/hello'){c.admin=true;roster();if(state.mode==='live'&&state.src===id)for(const r of listeners)notifyRecorder('record',{gen:r.gen,limit:r.limit})}
+ else if(p==='/hello'){c.admin=true;send(current[0],'requests',requests.list());roster();if(state.mode==='live'&&state.src===id)for(const r of listeners)notifyRecorder('record',{gen:r.gen,limit:r.limit})}
  else if(busy)return done(409,'Дождись открытия файла.')
  else if(p==='/clear'){
   const ended=state.mode!=='empty'

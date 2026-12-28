@@ -1,5 +1,5 @@
 NOCTRA  /  Watch movies and listen to music together
-Windows 10 and 11 x64  ·  0.9.0
+Windows 10 and 11 x64  ·  0.10.0
 By Semka, developed with help from AI. Noctra code is licensed under GPL-3.0-only.
 
 GET STARTED
@@ -25,7 +25,14 @@ CINEMA
 • Play, pause and seeking are shared. Each viewer chooses audio and subtitles independently for supported files. Open Audio and subtitles to add an SRT or VTT file or adjust subtitle timing.
 • Noctra saves playback positions for movies on the host PC. When reopening a movie, choose Resume or Start over. To clear saved positions, exit Noctra and delete positions.json from %LOCALAPPDATA%\Noctra.
 
+VIEWER REQUESTS
+• Use Queue for movies or Add music / + for tracks. Choose a file from your device or paste a link. YouTube goes straight into the queue. The host controls the order and starts playback.
+• Files and direct HTTPS media links require approval. The host clicks Requests to review the sender, name, size or URL. Only accept media you trust. To turn off requests for this session, open Settings → Video & network → Let viewers add media.
+• Keep the tab open until the upload finishes. You may cancel it. A video can be up to 8 GiB and a track up to 256 MiB. Temporary copies use up to 12 GiB on the host PC and are skipped during playlist export. They are deleted when no longer used or on normal shutdown. Files may remain after a crash.
+• Direct links become visible to viewers on playback. Avoid private URLs and access tokens.
+
 PLAYBACK AND CONNECTION QUALITY
+• On high-latency links the player preloads more video and uses measured transfer speed and delay to decide where to resume after a bitrate change. A viewer with insufficient bandwidth may still need a lower bitrate.
 • Start with File · 6 Mbps for a movie. Use 3 Mbps if several guests repeatedly run out of buffer. Choose 8 or 15 Mbps for more detail when upload capacity permits. Each additional viewer needs bandwidth. Original can require far more than the other presets.
 • Noctra measures each viewer's delivery rate and playback buffer. When playback falls behind, the affected viewer may switch to a lower bitrate. Other viewers keep their current setting. Original may also fall back if playback stalls. Direct external URLs depend on the source server.
 • The signal bars show room latency and stability, not Wi-Fi signal strength. The playback line shows buffered seconds and estimated drift. If the buffer keeps shrinking, pause briefly to let it refill. Try Ethernet or a less congested Wi-Fi connection and pause other uploads.

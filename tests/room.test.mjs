@@ -31,7 +31,8 @@ test('Playback history survives server restart, with no raw URLs', {timeout:1800
    assert.equal(page.headers.get('referrer-policy'),'no-referrer')
    assert.equal(page.headers.get('x-frame-options'),'DENY')
    assert.equal((await fetch(base+'invite')).status,403)
-   const {room}=await (await fetch(base+'invite',{headers})).json()
+   const {room,settings}=await (await fetch(base+'invite',{headers})).json()
+   assert.equal(settings.guestAdds,true)
    assert.ok(room)
    const query='?id='+tab
    assert.equal((await fetch(base+'time?id='+randomUUID())).status,403)
@@ -41,12 +42,25 @@ test('Playback history survives server restart, with no raw URLs', {timeout:1800
    const send=async(method,body)=>assert.equal((await fetch(base+method+query,{method:'POST',headers,body:JSON.stringify(body)})).status,200)
    const set='settings'+query+'&limit=3&funnel=false&radmin=false'
    assert.equal((await fetch(base+set,{method:'POST',headers:{'X-Zal':'1'}})).status,403)
-   assert.equal((await fetch(base+set,{method:'POST',headers})).status,200)
+   for(const action of ['review','suggest','upload']){
+    const result=await fetch(base+action+query,{method:'POST',headers:{'X-Zal':'1'},body:'{}'})
+    assert.equal(result.status,403)
+   }
+   assert.equal((await fetch(base+set+'&guestAdds=false',{method:'POST',headers})).status,200)
+   assert.equal((await (await fetch(base+'invite',{headers})).json()).settings.guestAdds,false)
    assert.equal((await fetch(base+'invite',{headers})).status,200)
    assert.equal((await fetch(base+'settings'+query+'&limit=0',{method:'POST',headers})).status,400)
    assert.equal((await (await fetch(base+'invite',{headers})).json()).settings.limit,3)
    await send('url',{src:address})
-   const data=new TextDecoder().decode((await reader.read()).value)
+   // A single read can contain any number of SSE frames, including a split frame.
+   let data=''
+   const decoder=new TextDecoder()
+   while(!data.includes(address)||!data.slice(data.indexOf(address)).includes('\n\n')){
+    const next=await reader.read()
+    assert.equal(next.done,false)
+    data+=decoder.decode(next.value,{stream:true})
+   }
+   data=data.slice(data.lastIndexOf('event: state',data.indexOf(address)))
    assert.match(data,new RegExp('"resume":'+(pass?42:0)))
    await send('sync',{playing:false,t:42,rev:1})
    await send('clear',{})
