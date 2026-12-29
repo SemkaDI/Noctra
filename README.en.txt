@@ -1,5 +1,5 @@
 NOCTRA  /  Watch movies and listen to music together
-Windows 10 and 11 x64  ·  0.11.0
+Windows 10 and 11 x64  ·  0.11.1
 By Semka, developed with help from AI. Noctra code is licensed under GPL-3.0-only.
 
 GET STARTED
@@ -32,6 +32,7 @@ VIEWER REQUESTS
 • Direct links become visible to viewers on playback. Avoid private URLs and access tokens.
 
 PLAYBACK AND CONNECTION QUALITY
+• Click the fullscreen button, double-click the video or press F. Controls stay visible while paused. Move the pointer, tap or press a key to bring them back during playback. Press C to toggle chat and Esc to exit fullscreen.
 • Stable high latency no longer prevents a quality increase. Viewer uploads slow down when the video buffer is low. A paused fxTunnel stream keeps its queued parts for up to 15 minutes of inactivity while the viewer stays connected.
 • On high-latency links the player preloads more video and uses measured transfer speed and delay to decide where to resume after a bitrate change. A viewer with insufficient bandwidth may still need a lower bitrate.
 • Hosts use Stream quality under the player to set the room limit for local movies and shared tabs. Viewers use My quality to choose Auto or a fixed level up to that limit. A personal choice affects only that viewer.

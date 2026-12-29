@@ -28,6 +28,12 @@ test('Playback history survives server restart, with no raw URLs', {timeout:1800
    const tab=randomUUID()
    const headers={authorization:secret,'X-Zal':'1','X-Noctra-Tab':tab}
    const page=await fetch(base)
+   if(!pass){
+    // Check the final module with all server-supplied helpers and translations.
+    const script=(await page.text()).match(/<script type="module">([\s\S]+?)<\/script>/)?.[1]
+    assert.ok(script)
+    execFileSync(process.execPath,['--input-type=module','--check'],{input:script,windowsHide:true})
+   }
    assert.match(page.headers.get('content-security-policy'),/script-src 'sha256-/)
    assert.equal(page.headers.get('referrer-policy'),'no-referrer')
    assert.equal(page.headers.get('x-frame-options'),'DENY')

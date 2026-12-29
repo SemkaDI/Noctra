@@ -178,3 +178,62 @@ test('Failed quality probes back off, then return to the default cooldown after 
  }
  assert.equal(upgradeCooldown(cooldown,500000,560000),120000)
 })
+
+test('Fullscreen controls fade only while the video can play and the toolbar is free',()=>{
+ const ctx={
+  v:{paused:false,ended:false,seeking:false,readyState:4},
+  s:{mode:'file',playing:true},toolbar:{contains:()=>true},document:{activeElement:{}},
+  locked:false,drag:false,keyboardPanel:false,pointerOverPanel:false,
+  canDetectDropdown:false,quality:{matches:()=>true}
+ }
+ const canFade=clientFunction('canFadeControls','function wake(',ctx)
+ assert.equal(canFade(),true)
+ for(const [object,key,value] of [
+  [ctx.v,'paused',true],[ctx.v,'seeking',true],[ctx.v,'ended',true],[ctx.v,'readyState',2],
+  [ctx.s,'playing',false],[ctx,'locked',true],[ctx,'drag',true],[ctx,'pointerOverPanel',true],
+  [ctx,'keyboardPanel',true],[ctx,'canDetectDropdown',true]
+ ]){
+  const was=object[key]
+  object[key]=value
+  assert.equal(canFade(),false,key)
+  object[key]=was
+ }
+ ctx.s={mode:'live',playing:false}
+ assert.equal(canFade(),true)
+ ctx.v.paused=true
+ assert.equal(canFade(),false)
+})
+
+test('Pausing before the fullscreen timeout wins over the pending hide callback',()=>{
+ const idle=new Set(),ctx={
+  isFull:()=>true,canFadeControls:()=>true,main:{classList:{add:key=>idle.add(key),remove:key=>idle.delete(key)}},
+  timerUI:null,clearTimeout(){},setTimeout:cb=>cb
+ }
+ const wake=clientFunction('wake','function updateToolbarSpace(',ctx)
+ wake()
+ ctx.canFadeControls=()=>false
+ ctx.timerUI()
+ assert.ok(!idle.has('idle'))
+ ctx.canFadeControls=()=>true
+ wake()
+ ctx.timerUI()
+ assert.ok(idle.has('idle'))
+ wake()
+ assert.ok(!idle.has('idle'))
+})
+
+test('Signal icons use four compact segments and give missing samples a neutral label',()=>{
+ const document={createElement(tag){
+  return {tag,dataset:{},children:[],append(el){this.children.push(el)},setAttribute(k,v){this[k]=v}}
+ }}
+ const icon=clientFunction('signalBars','const probes=',{document,ui:x=>x})
+ for(const level of [0,1,2,3,4,undefined]){
+  const el=icon(level)
+  assert.equal(el.children.length,4)
+  assert.ok(el.children.every(node=>node.tag==='span'))
+  assert.equal(el.children.filter(node=>node.className!=='off').length,level||0)
+  assert.equal(el.role,'img')
+  assert.equal(el['aria-label'],el.title)
+  if(!level)assert.equal(el.title,'Нет данных')
+ }
+})
