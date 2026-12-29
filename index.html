@@ -69,7 +69,7 @@ html:has(:fullscreen) #lights{display:none}
 @media(min-width:851px){main{width:calc(100% - 44px)}header{padding-inline:22px}}
 @media(max-width:850px){#lights{clip-path:inset(0 0 calc(100% - 50px))}}
 #msgs b small{font-weight:400;font-size:10px}
-#rate,#quality{max-width:min(100%,240px)}
+#quality{max-width:min(100%,240px)}
 body.sessionOver #stage{height:calc(100dvh - 100px);max-height:none;aspect-ratio:auto}
 body.sessionOver #empty h1{font-size:clamp(22px,3.8vw,68px);text-wrap:balance}
 body.sessionOver #empty small{letter-spacing:.2em}
@@ -170,7 +170,7 @@ main:fullscreen #full{font-size:19px}
 #halo{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0;transition:opacity .55s;filter:saturate(1.35) brightness(.82);image-rendering:auto}
 body.lit header{background:color-mix(in srgb,var(--night) 54%,transparent)}
 body.lit main:not(:fullscreen) aside{background:color-mix(in srgb,var(--night) 78%,transparent)}
-</style><canvas id="halo" width="6" height="2" aria-hidden="true"></canvas><header><b class="logo grow"><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f6d29c" d="M17 2a14 14 0 1 0 13 18A12 12 0 0 1 17 2Z"/><path fill="#ffeacb" d="M24 3l1.5 5.5L31 10l-5.5 1.5L24 17l-1.5-5.5L17 10l5.5-1.5Z"/></svg>NOCTRA</b><small id="transport" hidden></small><span id="status">Подключение…</span><button id="invite" hidden>Скопировать ссылку</button><div id="modeTabs" hidden role="group" aria-label="Режим зала"><button id="cinemaMode" aria-pressed="true"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3z M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4M7 12h10"/></svg>Кинотеатр</button><button id="radioMode" aria-pressed="false"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17V5l12-2v12M9 9l12-2M9 17a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0M21 15a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0"/></svg>Музыка</button></div><button id="queueButton">Очередь · 0</button><button id="appearance">Настройки</button><button id="toggle">Скрыть чат</button></header>
+</style><canvas id="halo" width="6" height="2" aria-hidden="true"></canvas><header><b class="logo grow"><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#f6d29c" d="M17 2a14 14 0 1 0 13 18A12 12 0 0 1 17 2Z"/><path fill="#ffeacb" d="M24 3l1.5 5.5L31 10l-5.5 1.5L24 17l-1.5-5.5L17 10l5.5-1.5Z"/></svg>NOCTRA</b><small id="transport" hidden></small><span id="status">Подключение…</span><button id="invite" hidden>Скопировать ссылку</button><div id="modeTabs" hidden role="group" aria-label="Режим зала"><button id="cinemaMode" aria-pressed="true"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3z M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4M7 12h10"/></svg>Кинотеатр</button><button id="radioMode" aria-pressed="false"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17V5l12-2v12M9 9l12-2M9 17a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0M21 15a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0"/></svg>Музыка</button></div><button id="queueButton">Очередь · 0</button><button id="bgToggle" hidden></button><button id="appearance">Настройки</button><button id="toggle">Скрыть чат</button></header>
 <style>
 #caption{position:absolute;bottom:7%;left:5%;width:90%;z-index:3;pointer-events:none;white-space:pre-line;text-align:center;color:#fff;text-shadow:0 2px 3px #000,0 0 6px #000,-1px -1px 2px #000;font-weight:600;font-size:clamp(16px,2.1vw,52px);line-height:1.28}
 main:fullscreen:not(.idle) #caption{bottom:max(15%,106px)}
@@ -219,7 +219,7 @@ main:not(:fullscreen):has(#empty:not([hidden])) section>:not(#stage){margin-inli
 #radioFiles{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
 #queueList .current{color:var(--accent);font-weight:600}
 @keyframes disc{to{transform:rotate(360deg)}}
-body.radio #tools>:is(#pick,#pathBtn,#compat,#rate,#share,#link){display:none}
+body.radio #tools>:is(#pick,#pathBtn,#compat,#share,#link){display:none}
 #radioCard[hidden],#radioFiles[hidden]{display:none}
 #stage #unlock{z-index:5}
 #importPreview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;font:13px system-ui}
@@ -389,6 +389,40 @@ button.songRow:hover{background:#ffffff0d}
 .offerHelp{margin:8px 0 2px}
 #saveHint{margin:6px 0}
 #queueList .row .grow{overflow-wrap:anywhere}
+
+#bgCard{background:color-mix(in srgb,var(--accent) 5%,transparent);border:1px solid var(--line);border-radius:14px;padding:12px;margin:9px 0}
+.bgTop,#bgManage:not([hidden]){display:flex;align-items:center;gap:10px}
+.bgNote{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--accent) 15%,transparent);font-size:19px;color:var(--accent)}
+#bgTitle{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#bgHint{margin-top:3px}
+#bgManage{margin-top:11px;flex-wrap:wrap}
+#preferences #bgManage button{padding:7px 12px;font-size:12px;min-height:32px}
+#preferences #bgPick{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+#bgForget{margin-left:auto!important}
+#bgResult:not(:empty){margin-top:9px;color:var(--accent)}
+#preferences #bgLoudness{font-size:12px;padding-bottom:0}
+#preferences #bgLoudness[hidden],#bgToggle[hidden],#qualityBox[hidden]{display:none}
+#bgToggle{color:var(--accent);min-width:36px}
+#bgToggle[aria-pressed=false]{color:inherit;opacity:.85}
+#qualityBox{display:inline-flex;align-items:center;gap:7px;font-size:12px}
+#qualityBox span{opacity:.78}
+#bar #quality{font-size:12px;font-weight:600;max-width:192px;padding:7px 9px;border-radius:10px;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#preferences .prefScroll{height:min(495px,65dvh)}
+@media(max-width:1000px){#qualityBox span{display:none}}
+@media(max-width:850px){
+ body:not(.radio) main:not(:fullscreen) #side{height:clamp(280px,38dvh,420px)}
+ #bar #quality{max-width:160px}
+}
+@media(max-width:680px){
+ #bar{flex-wrap:wrap}
+ #bar #title{min-width:0}
+ #bar:has(#qualityBox:not([hidden])) #title{order:-2;flex:1 0 calc(100% - 168px);font-size:12px}
+ #bar #qualityBox:not([hidden]){order:-1;min-width:132px;margin-left:auto;justify-content:end}
+ #bar #qualityBox #quality{max-width:152px;padding:6px}
+ #bar #clock{margin-right:auto;white-space:nowrap}
+ main:fullscreen #bar #qualityBox:not([hidden]){flex:1 0 100%;justify-content:start}
+ #info{font-size:11px;line-height:1.55}
+}
 </style><main tabindex="-1"><dialog id="resumeDialog"><strong>Хотите продолжить с того же места?</strong><p id="resumeTitle"></p><div class="row"><button id="resumeYes" class="primary">Продолжить</button><button id="resumeNo">С начала</button></div></dialog><dialog id="importDialog"><strong>Заменить плейлист и остановить воспроизведение?</strong><p>Проверь файлы и ссылки. При запуске их услышат все в зале.</p><pre id="importPreview"></pre><button id="confirmList" class="primary">Загрузить</button> <button id="cancelList">Отмена</button></dialog><button id="reviewBadge" class="primary" hidden></button>
 <dialog id="reviewPanel" aria-labelledby="reviewTitle">
 <div class="row"><strong class="grow" id="reviewTitle">Заявки от зрителей</strong><button id="reviewClose" aria-label="Закрыть">×</button></div>
@@ -424,10 +458,10 @@ button.songRow:hover{background:#ffffff0d}
 </div>
 <div class="miniGroup"><button id="musicChat" title="Показать или скрыть чат" aria-label="Чат"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v13h-9l-6 4v-4H4zM8 9h8M8 13h5"/></svg></button><button id="musicFull" title="На весь экран" aria-label="На весь экран"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
 </div></div><button hidden id="unlock" class="primary">Смотреть со звуком</button></div>
-<div id="controls"><div class="row" id="bar"><button class="fsOnly skip" title="Назад на 10 секунд" id="back">−10</button><button id="play" hidden>▶</button><button class="fsOnly skip" title="Вперёд на 10 секунд" id="ahead">+10</button><b id="title" class="grow">Кинозал</b><span id="clock"></span><button id="languages" title="Озвучка и субтитры" hidden><span>Звук · </span>CC</button><button id="mute" title="Включить или выключить звук (M)">🔊</button><input id="vol" type="range" min="0" max="1" step=".01" value="1" title="Громкость"><button class="fsOnly" id="float">Чат</button><button id="pip" title="Картинка в картинке" aria-label="Картинка в картинке" hidden>▣</button><button id="full" title="На весь экран (F)">⛶</button></div>
+<div id="controls"><div class="row" id="bar"><button class="fsOnly skip" title="Назад на 10 секунд" id="back">−10</button><button id="play" hidden>▶</button><button class="fsOnly skip" title="Вперёд на 10 секунд" id="ahead">+10</button><b id="title" class="grow">Кинозал</b><span id="clock"></span><label id="qualityBox" hidden><span id="qualityName"></span><select id="quality" data-rates='{{VIDEO_RATES}}'></select></label><button id="languages" title="Озвучка и субтитры" hidden><span>Звук · </span>CC</button><button id="mute" title="Включить или выключить звук (M)">🔊</button><input id="vol" type="range" min="0" max="1" step=".01" value="1" title="Громкость"><button class="fsOnly" id="float">Чат</button><button id="pip" title="Картинка в картинке" aria-label="Картинка в картинке" hidden>▣</button><button id="full" title="На весь экран (F)">⛶</button></div>
 <input type="range" hidden id="seek" min="0" step=".1" value="0">
 </div><div id="info"></div>
-<nav hidden id="tools"><button class="primary" id="pick">＋ Открыть фильм</button><button id="pathBtn">Вставить путь</button><select id="rate" hidden title="Качество файла для друзей" aria-label="Битрейт файла для зрителей" data-rates='{{VIDEO_RATES}}'></select><button id="compat" hidden>Режим совместимости</button><button id="share">Показать вкладку</button><select id="quality" aria-label="Битрейт показа вкладки" title="Показ вкладки и YouTube. В исходном разрешении браузер всё равно кодирует эфир."></select><button id="link">YouTube / ссылка</button><button id="stop" hidden>Завершить</button><button id="resetRoom" title="Остановить показ, убрать выбранный источник и очистить очередь">↺ Сбросить зал</button></nav>
+<nav hidden id="tools"><button class="primary" id="pick">＋ Открыть фильм</button><button id="pathBtn">Вставить путь</button><button id="compat" hidden>Режим совместимости</button><button id="share">Показать вкладку</button><button id="link">YouTube / ссылка</button><button id="stop" hidden>Завершить</button><button id="resetRoom" title="Остановить показ, убрать выбранный источник и очистить очередь">↺ Сбросить зал</button></nav>
 <div hidden id="source"><div class="row"><b id="sourceTitle" class="grow"></b><button id="closeSite" title="Закрыть сайт">×</button></div>
 <div class="row" style="flex-wrap:wrap"><select id="season" hidden></select><select id="episode" hidden></select><button hidden id="playerOnly">Только плеер</button><button id="air" class="primary">В эфир</button><button id="toSite">К сайту ↗</button><button id="again">Найти снова</button></div>
 <small id="sourceHelp"></small></div><div id="tvTools" hidden><button class="primary" id="tvAir">В эфир</button><button id="tvShow">Открыть NOCTRA TV</button><button id="tvNext">Следующее</button><button id="tvClose">Закрыть TV</button><small id="tvNote"></small></div><div id="notice"></div></section>
@@ -460,6 +494,18 @@ button.songRow:hover{background:#ffffff0d}
 <option value="3">Канун Рождества</option><option value="4">Новогодняя полночь</option></select></label>
 <label class="setting"><span>Ambient Light<small>Подсветка фона страницы в цветах видео</small></span><input id="ambient" type="checkbox" role="switch"></label>
 <label class="adjust" id="lightLevel" hidden><span>Яркость подсветки<output id="lightValue" for="lightPower"></output></span><input id="lightPower" type="range" min="5" max="100" step="5"></label>
+<div id="bgPrefs" hidden>
+<h3>Фоновая музыка</h3>
+<div id="bgCard">
+<div class="bgTop"><span class="bgNote" aria-hidden="true">♫</span><div class="grow"><b id="bgTitle"></b><small id="bgHint"></small></div></div>
+<div class="bgActions" id="bgManage" hidden>
+<button type="button" id="bgPick">Выбрать файл</button>
+<button type="button" id="bgCurrent" hidden>Текущий трек</button>
+<button type="button" id="bgForget" hidden>Убрать</button>
+</div>
+<small id="bgResult" role="status"></small>
+<label id="bgLoudness" class="adjust" hidden><span>Громкость фона у меня<output id="bgValue" for="bgLevel"></output></span><input id="bgLevel" type="range" min="0" max="100" step="1" value="18"></label>
+</div></div>
 <h3>Чат на полном экране</h3>
 <label class="adjust"><span>Прозрачность фона<output id="alphaValue" for="alpha"></output></span><input id="alpha" type="range" min="0" max="100"></label>
 <label class="setting">Применять и к тексту<input id="fadeText" type="checkbox" role="switch"></label>
@@ -841,6 +887,7 @@ $('systemTab').hidden=!host
 $('guestLimit').oninvalid=()=>selectPref(prefTabs[1])
 $('appearance').onclick=()=>{
  $('saveStatus').textContent=''
+ if(!bgLoading)$('bgResult').textContent=''
  selectPref(prefTabs[0])
  prefs.showModal()
  prefTabs[0].focus()
@@ -1080,10 +1127,11 @@ $('join').onsubmit=async e=>{
  }
  es=new EventSource(api('events')+(host?'&name='+encodeURIComponent(name):''))
  es.onopen=()=>{ $('status').textContent=ui('● В зале');if(host)post('hello');measure() }
- es.onerror=()=>{closePeers();warning(ui('Связь прервана · подключаемся…'));$('status').textContent=ui('Связь прервана');if(es.readyState===2)note(ui('Проверь ссылку. После перезапуска нужно новое приглашение.'))}
+ es.onerror=()=>{syncBackground(null);closePeers();warning(ui('Связь прервана · подключаемся…'));$('status').textContent=ui('Связь прервана');if(es.readyState===2)note(ui('Проверь ссылку. После перезапуска нужно новое приглашение.'))}
  const on=(t,f)=>es.addEventListener(t,e=>f(JSON.parse(e.data)))
  on('guestAdds',enabled=>{guestAdds=enabled;if(!host&&!guestAdds)addMusic.close();radioUI()})
  on('requests',renderReviews)
+ on('background',syncBackground)
  on('rtc',rtcMessage)
  on('mix',value=>{shuffled=value})
  on('showEnd',kind=>{
@@ -1106,12 +1154,106 @@ $('join').onsubmit=async e=>{
  on('chat',message);on('history',a=>{if(a.length){pending.clear();$('msgs').replaceChildren();a.forEach(message)}})
  setInterval(measure,2500)
  window.addEventListener('pagehide',()=>{
-  closePeers();es.close()
+  syncBackground(null);closePeers();es.close()
   fetch(api('leave'),{method:'POST',headers,keepalive:true}).catch(()=>{})
  })
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 }
 let sessionOver=false
+// This separate player never participates in room playback/seek commands.
+const bgAudio=new Audio(),bgToggle=$('bgToggle'),bgLevel=$('bgLevel')
+bgAudio.id='backgroundAudio';bgAudio.hidden=true;bgAudio.preload='none';bgAudio.loop=true
+document.body.append(bgAudio)
+let bgTrack=null,bgKey='',bgBlocked=false,bgLoading=false,bgRevision=0
+let bgLast=18
+const storedVolume=Number(localStorage.getItem('noctraBackgroundLevel')??18)
+bgLevel.value=Number.isFinite(storedVolume)?storedVolume:18
+function bgControls(){
+ const track=bgTrack,volume=Number(bgLevel.value)
+ if(volume>0)bgLast=volume
+ $('bgPrefs').hidden=!host&&!track
+ $('bgManage').hidden=!host
+ $('bgTitle').textContent=track?.title||ui('Трек не выбран')
+ $('bgTitle').title=track?.title||''
+ $('bgHint').textContent=host?ui('Для всего зала между показами. Аудио до 60 минут сохранится на этом ПК.'):ui('Играет между показами. Громкость меняется только у тебя.')
+ $('bgPick').textContent=track?ui('Заменить файл'):ui('Выбрать файл')
+ $('bgCurrent').hidden=!(s.radio&&s.mode==='file'&&s.trackId)
+ $('bgForget').hidden=$('bgLoudness').hidden=!track
+ $('bgValue').textContent=volume+'%'
+ bgLevel.style.setProperty('--progress',volume+'%')
+ bgToggle.hidden=!track?.since||sessionOver
+ const audible=!!volume&&v.volume>0&&!bgBlocked
+ bgToggle.textContent=bgBlocked?ui('▶ Включить фон'):audible?ui('♫ Фон'):ui('♫ Без фона')
+ bgToggle.title=(audible?ui('Выключить фон у меня'):ui('Включить фон у меня'))+(track?' · '+track.title:'')
+ bgToggle.setAttribute('aria-pressed',String(audible))
+}
+function backgroundStop(){
+ bgRevision++;bgKey='';bgBlocked=false
+ if(bgAudio.hasAttribute('src')){
+  bgAudio.pause()
+  bgAudio.removeAttribute('src')
+  bgAudio.load()
+ }
+}
+function alignBackground(){
+ if(!bgTrack?.since||!bgKey||bgAudio.seeking||!bgAudio.readyState)return
+ const duration=bgAudio.duration
+ if(!Number.isFinite(duration)||duration<.1)return
+ const pos=Math.max(0,Date.now()+offset-bgTrack.since)/1000%duration
+ const delta=Math.abs(bgAudio.currentTime-pos)
+ if(Math.min(delta,duration-delta)>.65)bgAudio.currentTime=pos
+}
+function syncBackground(track=bgTrack,retry=false){
+ bgTrack=track
+ const volume=Number(bgLevel.value)/100*v.volume
+ const key=track?.since&&volume>0&&!sessionOver&&(s.mode==='empty'||s.finished&&!s.playing)?track.id+'-'+track.since:''
+ if(key!==bgKey)backgroundStop()
+ bgAudio.volume=volume
+ if(!key||key===bgKey&&!retry){bgControls();return}
+ bgKey=key;bgBlocked=false
+ const gen=++bgRevision
+ bgAudio.src=api('background')+'&track='+track.id
+ bgAudio.onloadedmetadata=alignBackground
+ bgAudio.play().catch(()=>{
+  if(bgRevision!==gen)return
+  bgBlocked=true;bgControls()
+ })
+ bgControls()
+}
+bgAudio.addEventListener('playing',alignBackground)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)alignBackground()})
+bgLevel.oninput=()=>{
+ localStorage.setItem('noctraBackgroundLevel',bgLevel.value)
+ syncBackground(bgTrack,bgBlocked)
+}
+bgToggle.onclick=()=>{
+ if(!+bgLevel.value||!v.volume){
+  if(!+bgLevel.value)bgLevel.value=bgLast
+  if(!v.volume)volume(prevVolume)
+ }else if(!bgBlocked)bgLevel.value=0
+ bgLevel.oninput()
+}
+async function setDefaultMusic(action){
+ if(!host||bgLoading)return
+ bgLoading=true
+ const buttons=$('bgManage').querySelectorAll('button'),status=$('bgResult')
+ for(const b of buttons)b.disabled=true
+ status.textContent=action==='pick'?ui('Выбери один аудиофайл в окне Windows…'):ui('Сохраняем…')
+ try{
+  const r=await fetch(api('background'),{method:'POST',headers,body:JSON.stringify({action,uid:s.trackId})})
+  if(r.status===204){status.textContent='';return}
+  if(!r.ok)throw Object.assign(Error(),{code:await r.text()})
+  status.textContent=action==='clear'?ui('Фон отключён.'):ui('Сохранено для следующих сеансов.')
+ }catch(e){
+  status.textContent=e.code==='LIMIT'?ui('Выбери трек не длиннее 60 минут.'):e.code==='BUSY'?ui('Сначала закрой окно выбора.'):ui('Не удалось сохранить фон. Проверь аудиофайл и место на диске.')
+ }finally{
+  bgLoading=false
+  for(const b of buttons)b.disabled=false
+ }
+}
+$('bgPick').onclick=()=>setDefaultMusic('pick')
+$('bgCurrent').onclick=()=>setDefaultMusic('current')
+$('bgForget').onclick=()=>setDefaultMusic('clear')
 function goodbye(kind){
  sending?.abort();reviewPanel.close()
  if(host||sessionOver)return
@@ -1142,13 +1284,57 @@ function goodbye(kind){
 }
 /* playback helpers */
 let endTipUntil=0,tipUntil=0,tipTimer,measuring=false,baseline=0,lastDelay=0,probeFailures=0
-const {menuRates,adaptiveRates}=JSON.parse($('rate').dataset.rates)
-for(const rate of menuRates){
- const label=rate+ui(' Мбит/с · ')+(rate===3?'720p':'1080p')
- $('rate').add(new Option(ui('Файл · ')+(rate?label:ui('Оригинал')),rate))
- $('quality').add(new Option(ui('Эфир · ')+(rate?label:ui('Исходное разрешение')),rate))
+const quality=$('quality'),{menuRates,adaptiveRates}=JSON.parse(quality.dataset.rates)
+let viewerChoice=null
+const qualityCeiling=state=>state.mode==='live'?state.liveRate||0:state.rate||0
+function viewerPreset(state){
+ if(host||state.radio||viewerChoice===null)return 0
+ const max=qualityCeiling(state)
+ return max?Math.min(viewerChoice||max,max):viewerChoice
 }
-$('quality').value='8'
+function showQuality(state){
+ const live=state.mode==='live',movie=state.mode==='file'&&state.duration>0
+ const visible=!state.radio&&(live||movie||host&&state.mode==='empty')
+ $('qualityBox').hidden=!visible
+ if(!visible)return
+ const max=qualityCeiling(state)
+ const label=host?ui('Раздача'):ui('Качество у меня')
+ const key=[state.mode,max,state.outputRate].join('/')
+ if(key!==quality.dataset.key){
+  quality.dataset.key=key
+  $('qualityName').textContent=label
+  quality.setAttribute('aria-label',label)
+  quality.title=host?ui('Качество видео для зрителей'):ui('Только для тебя. Авто подстраивается под скорость связи.')
+  const base=ui('Авто')+(host&&(live||movie)?' · '+(max?max+ui(' Мбит/с'):ui('Оригинал')):'')
+  quality.replaceChildren(new Option(base,'auto'))
+  const choices=host?menuRates:[1.5,...menuRates].filter(rate=>!max||rate&&rate<=max)
+  for(const rate of choices){
+   const text=rate?rate+ui(' Мбит/с')+(live?'':' · '+(rate===1.5?'480p':rate===3?'720p':'1080p')):
+    live?ui('Исходное разрешение'):ui('Оригинал')
+   quality.add(new Option(text,rate))
+  }
+ }
+ quality.value=String(host?state.outputRate??'auto':viewerChoice===null?'auto':viewerPreset(state))
+}
+function chooseViewerRate(){
+ const choice=quality.value==='auto'?null:Number(quality.value)
+ if(choice===viewerChoice)return
+ viewerChoice=choice
+ retries=0;lastUpgrade=0;upgradeWait=120000;healthyAt=0
+ if(s.mode==='live'){
+  liveLimit=viewerPreset(s);reconnectLive(false)
+ }else if(s.mode==='file'&&!s.radio){
+  const before=localRate||s.rate||0
+  localRate=viewerPreset(s)
+  if(before===(localRate||s.rate||0))return
+  forcedEncode=!!(s.sourceConvert||localRate||s.rate)
+  s.convert=forcedEncode||audioIndex!==s.defaultAudio
+  locked=false;$('unlock').hidden=true
+  closeFileStream()
+  useNative=false;lastPressure=0
+  refreshVideo()
+ }
+}
 let liveMeter,nativeSample,congested=0,lastPressure=0,badUntil=0,localRate=0,lastRecovery=0,progressAt=0,lastPosition=-1,retries=0,holdSince=0
 let lastJump=0,lastSmooth=0,loadStarted=0,liveLimit=0,healthyAt=0,waitingSince=0
 function buffers(){
@@ -1196,6 +1382,7 @@ async function measure(){
   ping=b-a
   probes.push({rtt:ping,shift:t-(a+b)/2});if(probes.length>14)probes.shift()
   offset=clockShift(probes,offset)
+  if(bgKey&&!bgAudio.paused)alignBackground()
   baseline=baseline?Math.min(baseline*1.012,ping||1):ping||1
   const {loaded,high,jump,unstable,notifyHigh}=networkSample(ping,baseline,lastDelay,probeFailures,s.playing||s.mode==='live',highRoute)
   highRoute=high
@@ -1227,7 +1414,7 @@ v.addEventListener('waiting',()=>{if(s.playing||s.mode==='live')loading(true)})
 function refreshVideo(reduce=false,mbps=0){
  const now=Date.now()
  if(!['url','file'].includes(s.mode)||locked)return
- if(reduce&&!host&&s.mode==='file'&&!s.radio&&s.duration){
+ if(reduce&&viewerChoice===null&&!host&&s.mode==='file'&&!s.radio&&s.duration){
   const prev=localRate||s.rate||s.bitrate||8
   const next=chooseStep(adaptiveRates,prev,mbps)
   if(next){
@@ -1258,7 +1445,7 @@ function movieSpeed(now){
  return seconds>=1.3?s.bitrate*(end-nativeSample.end)/seconds:0
 }
 function starved(now){
- if(host||s.radio||s.mode!=='file'||!s.playing||!s.duration||locked||v.seeking)return false
+ if(host||viewerChoice!==null||s.radio||s.mode!=='file'||!s.playing||!s.duration||locked||v.seeking)return false
  const rate=localRate||s.rate||s.bitrate
  const mbps=movieSpeed(now)
  if(rate<=adaptiveRates[0]||!rate||now-loadStarted<1500||now-lastRecovery<4200)return false
@@ -1306,7 +1493,7 @@ function liveFailure(signal){
 }
 function reconnectLive(reduce){
  abort?.abort()
- if(reduce)liveLimit=chooseStep(adaptiveRates,liveLimit||s.liveRate||Infinity,liveMeter?.speed(performance.now()))||adaptiveRates[0]
+ if(reduce&&viewerChoice===null)liveLimit=chooseStep(adaptiveRates,liveLimit||s.liveRate||Infinity,liveMeter?.speed(performance.now()))||adaptiveRates[0]
  liveGen=0;stamp=0;progressAt=Date.now()
  abort=new AbortController();watch(abort.signal)
 }
@@ -2174,7 +2361,7 @@ $('tvNext').onclick=()=>nextItem()
 
 
 function volume(n){
- v.volume=limit(n);$('vol').value=$('musicVol').value=v.volume
+ v.volume=limit(n);syncBackground();$('vol').value=$('musicVol').value=v.volume
  $('musicMute').classList.toggle('silent',!v.volume)
  $('musicMute').title=v.volume?ui('Выключить звук'):ui('Включить звук')
  $('mute').textContent=v.volume?'🔊':'🔇'
@@ -2396,26 +2583,21 @@ async function start(){
  try{await v.play()}catch(e){if(e.name==='NotAllowedError'&&rev===s.rev){locked=true;$('unlock').hidden=false}}finally{starting=false}
 }
 $('unlock').onclick=()=>{locked=false;$('unlock').hidden=true;start()}
-$('rate').onchange=async()=>{
- try{await post('rate',{rate:Number($('rate').value)})}
- catch{$('rate').value=String(s.rate||0);warning(ui('Не удалось изменить битрейт фильма.'))}
-}
 function apply(next){
  if(Number.isFinite(next.serverNow)&&!probes.length)offset=next.serverNow-Date.now()
  if(next.mode!==s.mode||next.movieKey!==s.movieKey||next.src!==s.src)resetTracks(next)
- if(next.rev!==s.rev)localRate=0
+ if(next.rev!==s.rev)localRate=next.mode==='file'?viewerPreset(next):0
  next.sourceConvert=next.convert
  forcedEncode=!!(next.convert||(next.mode==='file'&&!host&&(next.rate||localRate)))
  next.convert=forcedEncode||(next.mode==='file'&&audioIndex!==next.defaultAudio)
- $('rate').hidden=next.radio||next.mode!=='file'||!next.duration
- $('rate').value=String(next.rate||0)
- if(next.mode==='live'&&next.src===id)$('quality').value=String(next.liveRate??8)
+ showQuality(next)
  const changingMode=!!next.radio!==!!s.radio
  if(changingMode&&host){
   if(tvItem)savedTV.set(!!s.radio,s.tv&&!s.radio?{...tvItem,uid:undefined}:tvItem)
   else savedTV.delete(!!s.radio)
  }
  const changed=next.rev!==s.rev,trackChanged=next.trackId!==s.trackId;s=next
+ syncBackground(next.background||null)
  if(changingMode||changed&&s.reset){
   if(changingMode){items=[];shuffled=false}
   addMusic.close();$('addLink').reset();$('importDialog').close()
@@ -2435,6 +2617,7 @@ function apply(next){
   closePeers();cooldown=0;ignorePipUntil=Date.now()+600
   closeFileStream();useNative=false
   resetRecovery()
+  if(s.mode==='live')liveLimit=viewerPreset(s)
   if(host&&s.resume){
    $('resumeTitle').textContent=s.title+' · '+fmt(s.resume)
    if(!$('resumeDialog').open)$('resumeDialog').showModal()
@@ -2497,7 +2680,7 @@ function tick(force=false){
  if(!runNow&&!v.paused){ignorePipUntil=Date.now()+350;v.pause()}
  const ahead=bufferedAt(v.currentTime)
  const goal=host ? .25:Math.max(buffers().target,now-lastPressure<12000?1.45:0)
- if(!host&&retries<4&&runNow&&!s.radio&&s.mode==='file'&&s.duration&&now-lastRecovery>5500&&now-loadStarted>3800){
+ if(!host&&viewerChoice===null&&retries<4&&runNow&&!s.radio&&s.mode==='file'&&s.duration&&now-lastRecovery>5500&&now-loadStarted>3800){
   if((diff>2.8&&ahead<diff||now<badUntil&&ahead<.7&&diff>.55&&waitingSince&&now-waitingSince>800)&&(localRate||s.rate||s.bitrate)>.75){
    refreshVideo(true,fileStream?.meter.speed(performance.now()));return
   }
@@ -2546,7 +2729,7 @@ function tick(force=false){
  $('seek').max=total();if(!drag)$('seek').value=elapsed()
  if(s.radio)deckClock(elapsed(),total())
  $('clock').textContent=fmt(drag?+$('seek').value:elapsed())+' / '+fmt(total())
- $('info').textContent=(s.convert?'FFmpeg · ':'')+(s.mode==='file'?((localRate||s.rate)?(host?ui('Друзьям '):'')+(localRate||s.rate)+ui(' Мбит/с · '):s.radio&&s.convert?ui('256 кбит/с · '):ui('Оригинал · '))+ ui('Буфер ')+ahead.toFixed(1)+ui(' с · '):'')+(v.readyState<3?ui('Подгрузка…'):ui('Общая шкала времени · Отклонение ')+Math.round(drift*1000)+ui(' мс'))
+ $('info').textContent=(s.mode==='file'?((localRate||s.rate)?(host?ui('Друзьям '):'')+(localRate||s.rate)+ui(' Мбит/с · '):s.radio&&s.convert?ui('256 кбит/с · '):ui('Оригинал · '))+ ui('Буфер ')+ahead.toFixed(1)+ui(' с · '):'')+(v.readyState<3?ui('Подгрузка…'):ui('Отклонение ')+Math.round(drift*1000)+ui(' мс'))
 }
 setInterval(()=>tick(),120)
 v.onloadedmetadata=()=>tick(true)
@@ -2558,20 +2741,25 @@ function captureSize(rate){
  if(!rate)return {}
  return {width:{max:rate===3?1280:1920},height:{max:rate===3?720:1080},frameRate:{max:30}}
 }
-$('quality').onchange=async()=>{
- if(!stream||s.mode!=='live'||s.src!==id)return
- const track=stream.getVideoTracks()[0],rev=s.rev,old=s.liveRate,liveRate=+$('quality').value
- $('quality').disabled=true
+quality.onchange=async()=>{
+ if(!host)return chooseViewerRate()
+ const rate=quality.value==='auto'?null:Number(quality.value)
+ const rev=s.rev,old=s.liveRate
+ const track=s.mode==='live'&&stream&&s.src===id?stream.getVideoTracks()[0]:null
+ quality.disabled=true
  try{
-  await track.applyConstraints(captureSize(liveRate))
-  await post('liveRate',{rev,liveRate})
+  if(track){
+   const liveRate=rate??8
+   await track.applyConstraints(captureSize(liveRate))
+   await post('liveRate',{rev,liveRate,auto:rate===null})
+  }else await post('rate',{rev,rate})
  }catch{
   if(s.rev===rev){
-   await track.applyConstraints(captureSize(old)).catch(()=>{})
-   $('quality').value=String(old)
-   warning(ui('Не удалось сменить качество. Попробуй заново показать вкладку.'))
+   if(track)await track.applyConstraints(captureSize(old)).catch(()=>{})
+   showQuality(s)
+   warning(ui('Не удалось изменить качество раздачи.'))
   }
- }finally{$('quality').disabled=false}
+ }finally{quality.disabled=false}
 }
 function endCapture(){
  for(const gen of recorders.keys())unrecord(gen)
@@ -2583,7 +2771,7 @@ async function share(forTV){
  if(forTV&&!tvItem)return
  if(!navigator.mediaDevices?.getDisplayMedia)return note(ui('Запусти ведущего с адреса 127.0.0.1 в Chrome или Edge.'))
  try{
- const bitrate=+$('quality').value
+ const bitrate=s.outputRate??8
  const src=await navigator.mediaDevices.getDisplayMedia({video:bitrate?captureSize(bitrate):true,audio:{suppressLocalAudioPlayback:false}})
  if(version!==resetVersion){src.getTracks().forEach(t=>t.stop());return}
  const mime='video/webm;codecs=vp8'+(src.getAudioTracks().length?',opus':'')

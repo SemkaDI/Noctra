@@ -1,5 +1,5 @@
 NOCTRA  /  Watch movies and listen to music together
-Windows 10 and 11 x64  ·  0.10.1
+Windows 10 and 11 x64  ·  0.11.0
 By Semka, developed with help from AI. Noctra code is licensed under GPL-3.0-only.
 
 GET STARTED
@@ -34,10 +34,15 @@ VIEWER REQUESTS
 PLAYBACK AND CONNECTION QUALITY
 • Stable high latency no longer prevents a quality increase. Viewer uploads slow down when the video buffer is low. A paused fxTunnel stream keeps its queued parts for up to 15 minutes of inactivity while the viewer stays connected.
 • On high-latency links the player preloads more video and uses measured transfer speed and delay to decide where to resume after a bitrate change. A viewer with insufficient bandwidth may still need a lower bitrate.
-• Start with File · 6 Mbps for a movie. Use 3 Mbps if several guests repeatedly run out of buffer. Choose 8 or 15 Mbps for more detail when upload capacity permits. Each additional viewer needs bandwidth. Original can require far more than the other presets.
-• Noctra measures each viewer's delivery rate and playback buffer. When playback falls behind, the affected viewer may switch to a lower bitrate. Other viewers keep their current setting. Original may also fall back if playback stalls. Direct external URLs depend on the source server.
+• Hosts use Stream quality under the player to set the room limit for local movies and shared tabs. Viewers use My quality to choose Auto or a fixed level up to that limit. A personal choice affects only that viewer.
+• Start with 6 Mbps for a movie. Use 3 Mbps if several guests repeatedly run out of buffer. Choose 8 or 15 Mbps for more detail when upload capacity permits. Each additional viewer needs bandwidth. Original can require far more than the other presets.
+• In Auto, Noctra measures each viewer's delivery rate and playback buffer. When playback falls behind, the affected viewer may switch to a lower bitrate. Other viewers keep their current setting. Original may also fall back if playback stalls. Direct external URLs depend on the source server.
 • The signal bars show room latency and stability, not Wi-Fi signal strength. The playback line shows buffered seconds and estimated drift. If the buffer keeps shrinking, pause briefly to let it refill. Try Ethernet or a less congested Wi-Fi connection and pause other uploads.
 • Settings → Video & network includes WebRTC and an optional STUN address. Direct connections expose network addresses to peers. Enable WebRTC on both ends before playback. HTTP is used if a direct connection fails. The host can test GPU encoders here. CPU encoding remains available.
+
+BACKGROUND MUSIC
+• Go to Settings → Look & chat → Background music. The host can select a local audio file up to 60 minutes long or use Current track while a local song is open in Music. Noctra saves a separate MP3 on the host PC for future sessions. Removing the saved copy leaves the original intact.
+• The track loops when the room is empty or the last item ends. Pausing or buffering stays silent. Each browser remembers its own background volume. Use the button at the top to mute it or start playback if the browser blocks autoplay.
 
 MUSIC
 • Select Music. Use Add music or + to choose one or more files, paste a local path, paste an HTTPS audio or YouTube link, or import a Noctra JSON playlist. Supported local formats include MP3, WAV, FLAC, M4A, OGG, Opus, AAC, WMA, AIF and AIFF.

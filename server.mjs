@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Semka
 // SPDX-License-Identifier: GPL-3.0-only
+import {backgroundStore} from './background.mjs'
 import {submissions} from './contributions.mjs'
 import {mixOrder,restoreOrder,addTracks,parkedState,audioLink} from './music.mjs'
 import {participants,fits,expire} from './presence.mjs'
@@ -63,6 +64,12 @@ function trackList(streams,type){
   return {index,label:[name,extra,t.channels?t.channels+' кан.':''].filter(Boolean).join(' · '),codec:t.codec_name,preferred:!!t.disposition?.default}
  })
 }
+let outputRate=null
+function selectedRate(duration,bitrate,convert){
+ if(!(duration>0))return 0
+ if(outputRate!==null)return outputRate
+ return ((['funnel','fx'].includes(mode)&&(bitrate>6||convert))||(mode==='radmin'&&(bitrate>8||convert)))?6:0
+}
 async function openMovie(input,compat,autoplay=false,sharedTitle=''){
  const signal=busy.signal
  const real=localMedia(input.trim().replace(/^"|"$/g,''))
@@ -80,7 +87,7 @@ async function openMovie(input,compat,autoplay=false,sharedTitle=''){
  signal.throwIfAborted()
  if(convert&&!(duration>0&&Number.isFinite(duration)))throw Error()
  const bitrate=duration>0?fs.statSync(real).size*8/duration/1e6:0
- const rate=duration>0&&((['funnel','fx'].includes(mode)&&(bitrate>6||convert))||(mode==='radmin'&&(bitrate>8||convert)))?6:0
+ const rate=selectedRate(duration,bitrate,convert)
  const stat=fs.statSync(real)
  const identity=movieId(real.toLowerCase()+'|'+stat.size+'|'+stat.mtimeMs)
  change('file',sharedTitle||path.basename(real),'',ext==='.webm'&&!convert?'video/webm':'video/mp4',{convert,duration,rate,bitrate,audios,subs,movieKey:key(),defaultAudio:Math.max(0,audios.findIndex(t=>t.preferred))},autoplay,identity)
@@ -136,8 +143,8 @@ let funnel=null,approval='',progress=''
 function viewers(req,res){
  const pathname=req.url.split('?')[0]
  const allowed=req.method==='POST'?['/entry','/chat','/sync','/leave','/rtc','/suggest','/upload']:
-  req.method==='GET'?['/','/favicon.ico','/events','/time','/video','/part','/watch','/subtitles']:
-  req.method==='HEAD'?['/video']:[]
+  req.method==='GET'?['/','/favicon.ico','/events','/time','/video','/background','/part','/watch','/subtitles']:
+  req.method==='HEAD'?['/video','/background']:[]
  if(!allowed.includes(pathname)||req.headers['sec-fetch-site']==='cross-site'&&pathname!=='/'){
   res.writeHead(403);res.end();return
  }
@@ -265,6 +272,58 @@ setInterval(()=>expire(clients,Date.now()),10000).unref()
 setInterval(()=>{for(const r of clients.keys())if(!r.writableNeedDrain)r.write(': ping\n\n')},12000).unref()
 // Only opaque movie identifiers and playback times are written to disk.
 const historyPath=path.join(process.env.NOCTRA_DATA||path.join(process.env.LOCALAPPDATA||os.homedir(),'Noctra'),'positions.json')
+// The only public identifier of the default music is a random cache id.
+// Keep its clock and responses independent of the film and music queues.
+const backdrop=backgroundStore({root:path.resolve(path.dirname(historyPath)),ffmpeg,ffprobe,inputOptions})
+const backgroundReaders=new Set()
+let bgJob,backgroundSince=0
+function roomIdle(){return state.mode==='empty'||(state.finished&&!state.playing)}
+function backgroundInfo(){
+ const track=backdrop.current
+ if(!track)return null
+ if(roomIdle()&&!backgroundSince)backgroundSince=Date.now()
+ return {id:track.id,title:track.title,duration:track.duration,since:roomIdle()?backgroundSince:0}
+}
+function endBackground(){
+ backgroundSince=0
+ for(const response of backgroundReaders)response.destroy()
+ backgroundReaders.clear()
+}
+function publishState(){
+ if(!roomIdle())endBackground()
+ broadcast('state',{...state,outputRate,background:backgroundInfo()})
+}
+async function setBackground(d,res,done){
+ if(bgJob)return done(409,'BUSY')
+ const job=bgJob=new AbortController()
+ const cancel=()=>job.abort()
+ res.once('close',cancel)
+ try{
+  if(d.action==='clear'){
+   backdrop.clear()
+  }else{
+   let name,displayName
+   if(d.action==='pick'){
+    if(busy||radioPicker)return done(409,'BUSY')
+    ;[name]=await radioDialog('background',job.signal)
+    if(!name)return done(204)
+   }else if(d.action==='current'&&isRadio()&&state.mode==='file'&&state.trackId===d.uid){
+    const entry=playlist.find(item=>item.uid===state.trackId&&item.mode==='file')
+    name=entry?.path;displayName=entry?.title
+   }
+   if(!name)return done(400,'INVALID')
+   await backdrop.select(localMedia(name,true),job.signal,displayName)
+  }
+  endBackground()
+  broadcast('background',backgroundInfo())
+  return done()
+ }catch(e){
+  if(!res.destroyed)return done(400,e.code==='LIMIT'?'LIMIT':'INVALID')
+ }finally{
+  res.off('close',cancel)
+  bgJob=null
+ }
+}
 const positions=new Map()
 try{
  const entries=JSON.parse(fs.readFileSync(historyPath,'utf8'))
@@ -452,8 +511,8 @@ async function advance(d){
  const item=upcoming[index]
  if(!item){
   if(d.ended){
-   remember(true);Object.assign(state,{playing:false,t:0,at:Date.now()})
-   broadcast('state',state)
+   remember(true);Object.assign(state,{finished:true,playing:false,t:0,at:Date.now()})
+   publishState()
    tellGuests('showEnd',isRadio()?'radio':'movie')
   }
   return
@@ -503,8 +562,12 @@ function switchLibrary(music){
  pausedModes.delete(music)
  file=saved?.file||null
  currentMovie=saved?.currentMovie||''
+ if(!music&&saved?.snapshot.mode==='file'){
+  const snap=saved.snapshot
+  snap.rate=selectedRate(snap.duration,snap.bitrate,snap.convert)
+ }
  state={...(saved?.snapshot||{mode:'empty',t:0}),playing:false,reset:true,radio:music,rev:state.rev+1,at:Date.now()}
- broadcast('state',state)
+ publishState()
  publishQueue()
 }
 function change(mode,title='',src='',mime='',extra={},autoplay=false,identity=''){
@@ -513,7 +576,25 @@ function change(mode,title='',src='',mime='',extra={},autoplay=false,identity=''
  const resume=positions.get(currentMovie)||0
  releaseMedia()
  state={...extra,resume,radio:isRadio(),mode,title,src,mime,rev:state.rev+1,t:0,at:Date.now()+(autoplay?700:0),playing:autoplay&&!resume}
- broadcast('state',state)
+ publishState()
+}
+// Use the same byte-range checks for cached audio and original media.
+async function sendMedia(req,res,done,filename,mime,cap=0){
+ const size=fs.statSync(filename).size,range=req.headers.range
+ let a=0,b=size-1
+ if(range){
+  const m=/^bytes=(\d*)-(\d*)$/.exec(range)
+  if(!m||(!m[1]&&!m[2]))return done(416)
+  a=m[1]?+m[1]:Math.max(0,size-Number(m[2]))
+  if(m[1]&&m[2])b=Math.min(b,+m[2])
+  if(a>b||!Number.isSafeInteger(a))return done(416)
+  res.setHeader('Content-Range','bytes '+a+'-'+b+'/'+size)
+ }
+ res.writeHead(range?206:200,{'Content-Type':mime,'Content-Length':b-a+1,'Accept-Ranges':'bytes'})
+ if(req.method==='HEAD')return res.end()
+ const input=fs.createReadStream(filename,{start:a,end:b,highWaterMark:32768})
+ if(cap)return pipeline(input,source=>paced(source,cap),res)
+ return pipeline(input,res)
 }
 async function handler(req,res){
  if(stopping)return res.writeHead(503).end()
@@ -578,7 +659,7 @@ async function handler(req,res){
     if(member[group].length>=(group==='writes'?32:10))return done(429,'BUSY')
     member[group].push(now)
    }
-   if(['/watch','/video','/subtitles'].includes(p)){
+   if(['/watch','/video','/background','/subtitles'].includes(p)){
     member.starts=(member.starts||[]).filter(t=>Date.now()-t<10000)
     if(member.starts.length>=16||member.streams.size>=3)return done(429)
     member.starts.push(Date.now())
@@ -666,7 +747,7 @@ async function handler(req,res){
    }
   })
   send(res,'guestAdds',requests.enabled)
-  send(res,'state',{...state,serverNow:Date.now()});send(res,'mix',isRadio()&&!!unmixed);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
+  send(res,'state',{...state,outputRate,background:backgroundInfo(),serverNow:Date.now()});send(res,'mix',isRadio()&&!!unmixed);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
  }
  if(p==='/time'){
   if(current&&q.has('rtt')){
@@ -716,6 +797,13 @@ async function handler(req,res){
   if(!guest||mode!=='fx'||!job||job.rev!==state.rev||job.key!==q.get('part')||String(job.next)!==q.get('seq'))return done(409)
   return await sendPart(job,res,done)
  }
+ if(p==='/background'&&(req.method==='GET'||req.method==='HEAD')){
+  const track=backdrop.current
+  if(!current||!roomIdle()||!track||track.id!==q.get('track'))return done(404)
+  backgroundReaders.add(res)
+  res.once('close',()=>backgroundReaders.delete(res))
+  return await sendMedia(req,res,done,track.path,'audio/mpeg',guest?80000:0)
+ }
  if(p==='/video'&&file&&Number(q.get('rev'))===state.rev){
   active.add(res);res.once('close',()=>active.delete(res))
   const remoteClient=guest||!!relay
@@ -730,24 +818,8 @@ async function handler(req,res){
    return await sendPart(job,res,done)
   }
   if(state.convert||rate||track!==state.defaultAudio)return encode(req,res,Number(q.get('from')||0),rate,track)
-  const size=fs.statSync(file).size, range=req.headers.range
-  let a=0,b=size-1
-  if(range){
-   const m=/^bytes=(\d*)-(\d*)$/.exec(range)
-   if(!m||(!m[1]&&!m[2]))return done(416)
-   a=m[1]?+m[1]:Math.max(0,size-Number(m[2]))
-   if(m[1]&&m[2])b=Math.min(b,+m[2])
-   if(a>b||!Number.isSafeInteger(a))return done(416)
-   res.setHeader('Content-Range','bytes '+a+'-'+b+'/'+size)
-  }
-  res.writeHead(range?206:200,{'Content-Type':state.mime,'Content-Length':b-a+1,'Accept-Ranges':'bytes'})
-  if(req.method==='HEAD')return res.end()
-  const input=fs.createReadStream(file,{start:a,end:b,highWaterMark:32768})
-  if(remoteClient&&!state.radio&&state.bitrate>0){
-   const cap=Math.max(1.2,state.bitrate*1.24)*125000
-   return await pipeline(input,source=>paced(source,cap),res)
-  }
-  return await pipeline(input,res)
+  const cap=remoteClient&&!state.radio&&state.bitrate>0?Math.max(1.2,state.bitrate*1.24)*125000:0
+  return await sendMedia(req,res,done,file,state.mime,cap)
  }
  if(p==='/watch'&&state.mode==='live')return watchLive(req,res,relay||id,q)
  if(req.method!=='POST'||req.headers['x-zal']!=='1')return done(403)
@@ -804,9 +876,10 @@ async function handler(req,res){
   const lead=d.playing&&(!state.playing||d.seek)?startLead(t,d.seek):0
   // Resume just before the next idle check must also get a complete grace period.
   if(mode==='fx'&&d.playing&&!state.playing)for(const peer of clients.values())peer.parts?.touch()
-  Object.assign(state,{resume:0,playing:!!d.playing,t,at:Date.now()+lead})
-  broadcast('state',state);remember()
+  Object.assign(state,{resume:0,finished:false,playing:!!d.playing,t,at:Date.now()+lead})
+  publishState();remember()
  }else if(!admin)return done(403)
+ else if(p==='/background')return await setBackground(d,res,done)
  else if(p==='/radio'){
   if(busy||radioPicker)return done(409,'Сначала закрой окно выбора.')
   if(typeof d.enabled!=='boolean')return done(400)
@@ -867,12 +940,16 @@ async function handler(req,res){
   change('empty','','','',{reset:true})
   await site({action:'close'})
  }
- else if(p==='/rate'&&state.mode==='file'&&!state.radio&&state.duration>0&&menuRates.includes(d.rate)){
-  if(d.rate!==state.rate){
-   for(const r of active)r.destroy()
-   delete state.reset;state.rate=d.rate;state.rev++
-   broadcast('state',state)
+ else if(p==='/rate'&&!isRadio()&&['file','empty'].includes(state.mode)&&(d.rev===undefined||d.rev===state.rev)&&(d.rate===null||menuRates.includes(d.rate))){
+  outputRate=d.rate
+  if(state.mode==='file'){
+   const nextRate=selectedRate(state.duration,state.bitrate,state.convert)
+   if(nextRate!==state.rate){
+    for(const r of active)r.destroy()
+    delete state.reset;state.rate=nextRate;state.rev++
+   }
   }
+  publishState()
  }
  else if(p==='/site'){
   try{return done(200,JSON.stringify(await site(d)))}catch(e){return done(400,e.message.slice(0,200))}
@@ -937,12 +1014,13 @@ async function handler(req,res){
  }
 
  else if(p==='/liveRate'&&state.mode==='live'&&state.src===id&&state.rev===d.rev&&menuRates.includes(d.liveRate)){
+  outputRate=d.auto&&d.liveRate===8?null:d.liveRate
   if(state.liveRate!==d.liveRate){
    state.liveRate=d.liveRate;state.rev++
    for(const r of listeners)r.end()
    listeners.clear()
-   broadcast('state',state)
   }
+  publishState()
  }
  else if(p==='/live'||p==='/tvSwitch'){
   const switching=p==='/tvSwitch'
@@ -952,7 +1030,7 @@ async function handler(req,res){
   if(isRadio()&&index<0)return done(409,'Выбери ролик из плейлиста.')
   const trackId=upcoming[index]?.uid
   const title=d.video?(upcoming[index]?.title||'YouTube · Эфир'):'Показ вкладки'
-  if(switching){state.trackId=trackId;state.title=title;broadcast('state',state)}
+  if(switching){state.trackId=trackId;state.title=title;publishState()}
   else{change('live',title,id,d.mime,{tv:!!d.video,trackId,liveRate:menuRates.includes(d.liveRate)?d.liveRate:8})}
   if(!isRadio()&&index>=0){upcoming.splice(index,1);publishQueue()}
  }
@@ -986,6 +1064,7 @@ function report(){
 function stop(){
  if(stopping)return
  stopping=true
+ bgJob?.abort();endBackground()
  const viewers=[...clients].filter(([,c])=>c.guest)
  // Deliver the final event before the tunnel goes down. A network failure alone is not a goodbye.
  tellGuests('sessionEnd',isRadio()?'radio':'cinema')

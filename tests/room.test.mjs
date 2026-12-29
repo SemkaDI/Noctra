@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {spawn} from 'node:child_process'
+import {spawn,execFileSync} from 'node:child_process'
 import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
-import {mkdtemp,readFile} from 'node:fs/promises'
+import {existsSync} from 'node:fs'
+import {mkdtemp,readFile,rm,unlink} from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import net from 'node:net'
@@ -74,8 +75,7 @@ test('Playback history survives server restart, with no raw URLs', {timeout:1800
  }
 })
 
-test('The room keeps separate movie and music queues and resumes both on pause', {timeout:14000}, async()=>{
- const dir=await mkdtemp(path.join(os.tmpdir(),'noctra-music-'))
+async function withRoom(dir,check){
  const probe=net.createServer()
  probe.listen(0,'127.0.0.1')
  await once(probe,'listening')
@@ -108,6 +108,17 @@ test('The room keeps separate movie and music queues and resumes both on pause',
    const response=await fetch(base+method+query,{method:'POST',headers:auth,body:JSON.stringify(body)})
    assert.equal(response.status,status,method+': '+await response.text())
   }
+  await check({read,post,headers,base,query})
+  await reader.cancel()
+ }finally{
+  if(child.exitCode===null){child.stdin.end('stop\n');await once(child,'exit')}
+ }
+}
+
+test('The room keeps separate movie and music queues and resumes both on pause', {timeout:14000}, async t=>{
+ const dir=await mkdtemp(path.join(os.tmpdir(),'noctra-music-'))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ await withRoom(dir,async({read,post,headers})=>{
   await read('queue')
   await post('radio',{enabled:true},403,{...headers,authorization:''})
   await post('url',{src:'https://example.invalid/movie.mp4'})
@@ -156,8 +167,77 @@ test('The room keeps separate movie and music queues and resumes both on pause',
   await post('shuffle',{rev:track.rev},409)
   await post('shuffle',{rev:restored.rev})
   assert.deepEqual(await read('queue'),queue)
-  await reader.cancel()
- }finally{
-  if(child.exitCode===null){child.stdin.end('stop\n');await once(child,'exit')}
- }
+ })
+})
+
+test('Only the host sets stream quality, with Auto restored on demand',{timeout:14000},async t=>{
+ const dir=await mkdtemp(path.join(os.tmpdir(),'noctra-rate-'))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ await withRoom(dir,async({read,post,headers})=>{
+  const initial=await read('state')
+  assert.equal(initial.outputRate,null)
+  await post('rate',{rev:initial.rev,rate:15},403,{...headers,authorization:''})
+  for(const rate of [1.5,0.75,'3',7,-1])await post('rate',{rev:initial.rev,rate},400)
+  for(const rate of [3,6,8,15,0,null]){
+   await post('rate',{rev:initial.rev,rate})
+   assert.equal((await read('state')).outputRate,rate)
+  }
+  await post('rate',{rev:initial.rev+1,rate:3},400)
+  await post('radio',{enabled:true})
+  const music=await read('state')
+  await post('rate',{rev:music.rev,rate:3},400)
+ })
+})
+
+const ffmpeg=path.resolve('runtime/ffmpeg.exe')
+test('Idle music survives restarting the room, stops on pause and returns after the last item',{
+ timeout:22000,skip:!existsSync(ffmpeg)||!existsSync('runtime/ffprobe.exe')
+},async t=>{
+ const dir=await mkdtemp(path.join(os.tmpdir(),'noctra-idle-'))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ const file=path.join(dir,'silence.wav')
+ execFileSync(ffmpeg,['-nostdin','-v','error','-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','1','-c:a','pcm_s16le',file],{windowsHide:true})
+ let id
+ await withRoom(dir,async({read,post})=>{
+  await read('queue')
+  await post('radio',{enabled:true})
+  const music=await read('state')
+  await read('queue')
+  await post('playlist',{action:'path',config:{path:file,label:'Intermission'}})
+  const [item]=await read('queue')
+  await post('next',{rev:music.rev,uid:item.uid})
+  await read('state')
+  await post('background',{action:'current',uid:'wrong'},400)
+  await post('background',{action:'current',uid:item.uid})
+  const track=await read('background')
+  assert.equal(track.title,'Intermission')
+  assert.equal(track.since,0)
+  assert.ok(!JSON.stringify(track).includes('silence.wav'))
+  id=track.id
+ })
+ await unlink(file)
+ await withRoom(dir,async({read,post,headers,base,query})=>{
+  const track=(await read('state')).background
+  assert.equal(track.id,id)
+  assert.ok(track.since>0)
+  const url=base+'background'+query+'&track='+id
+  assert.equal((await fetch(url+'x')).status,404)
+  assert.equal((await fetch(url.replace(query,'?id='+randomUUID()))).status,403)
+  const part=await fetch(url,{headers:{Range:'bytes=0-63'}})
+  assert.equal(part.status,206)
+  assert.equal((await part.arrayBuffer()).byteLength,64)
+  await post('background',{action:'clear'},403,{...headers,authorization:''})
+  await post('url',{src:'https://example.invalid/movie.mp4'})
+  const movie=await read('state')
+  assert.equal(movie.background.since,0)
+  await post('sync',{playing:false,t:5,rev:movie.rev})
+  assert.equal((await read('state')).background.since,0)
+  assert.equal((await fetch(url)).status,404)
+  await post('next',{rev:movie.rev,ended:true})
+  assert.ok((await read('state')).background.since>0)
+  assert.equal((await fetch(url,{method:'HEAD'})).status,200)
+  await post('background',{action:'clear'})
+  assert.equal(await read('background'),null)
+  assert.equal((await fetch(url)).status,404)
+ })
 })

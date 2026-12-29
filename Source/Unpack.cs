@@ -43,7 +43,7 @@ class Unpack {
      }
     }
    }
-   foreach(string item in new[]{"Noctra.exe","runtime\\node.exe","runtime\\Picker.exe","runtime\\ffmpeg.exe","runtime\\ffprobe.exe","runtime\\Unpack.exe","package.json","server.mjs","index.html","playback.mjs","contributions.mjs","uploads.mjs","english.json","update-key.pem"})
+   foreach(string item in new[]{"Noctra.exe","runtime\\node.exe","runtime\\Picker.exe","runtime\\ffmpeg.exe","runtime\\ffprobe.exe","runtime\\Unpack.exe","package.json","server.mjs","index.html","playback.mjs","contributions.mjs","uploads.mjs","background.mjs","english.json","update-key.pem"})
     if(!File.Exists(Path.Combine(root,item)))return 9;
    if(FileVersionInfo.GetVersionInfo(Path.Combine(root,"Noctra.exe")).ProductVersion!=args[3])return 10;
    return 0;
