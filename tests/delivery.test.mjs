@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {PassThrough} from 'node:stream'
-import {deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,frameSize,viewerRate} from '../delivery.mjs'
+import {suggestedRate,splitUpload,deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,frameSize,viewerRate} from '../delivery.mjs'
 
 function sink(){
  const result=new PassThrough()
@@ -135,4 +135,23 @@ test('An abandoned paused tunnel cannot keep an encoder beyond 15 minutes',t=>{
  assert.equal(job.pipe.destroyed,false)
  t.mock.timers.tick(30000)
  assert.equal(job.pipe.destroyed,true)
+})
+
+test('The route estimate leaves headroom for peaks, audio and competing traffic',()=>{
+ for(const bad of [NaN,Infinity,-5,0,undefined])assert.equal(suggestedRate(bad),null)
+ assert.deepEqual([.2,2,4,5,9,12,25].map(suggestedRate),[.75,.75,1.5,3,6,8,15])
+})
+
+test('Sharing respects slow connections, manual quality and the room ceiling',()=>{
+ const movie={mode:'file',duration:360,rate:15,bitrate:24},options={saver:true,uploadMbps:16}
+ const three=[{},{},{}]
+ assert.deepEqual(splitUpload(three,movie,options),[3,3,3])
+ assert.deepEqual(splitUpload([{mbps:1},{},{}],movie,options),[.75,6,6])
+ assert.deepEqual(splitUpload([{choice:1.5},{}],movie,options),[6,8])
+ assert.deepEqual(splitUpload(three,{mode:'live',liveRate:3},options),[3,3,3])
+ assert.deepEqual(splitUpload(three,{...movie,rate:0,bitrate:2},options),[0,0,0])
+ assert.deepEqual(splitUpload(three,movie,{saver:true,uploadMbps:2}),[.75,.75,.75])
+ assert.deepEqual(splitUpload(three,movie,{saver:false}),[15,15,15])
+ assert.deepEqual(splitUpload(three,{...movie,radio:true,rate:0},options),[0,0,0])
+ assert.deepEqual(splitUpload(three,{mode:'url'},options),[0,0,0])
 })

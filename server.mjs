@@ -8,8 +8,8 @@ import {updater} from './update.mjs'
 const updates=updater(process.cwd(),process.env.LOCALAPPDATA||os.homedir())
 import {identify,working,selectEncoder,encodeStream} from './hardware.mjs'
 import {PassThrough} from 'node:stream'
-import {streamMeter,chooseStep,clockShift,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown} from './playback.mjs'
-import {deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,viewerRate,frameSize} from './delivery.mjs'
+import {streamMeter,chooseStep,clockShift,bufferMonitor,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown} from './playback.mjs'
+import {deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,viewerRate,frameSize,suggestedRate,splitUpload} from './delivery.mjs'
 import {installed,loginFx,startFx,admit,guestServer} from './tunnel.mjs'
 import {connect,watchExit,settings,saveSettings} from './connection.mjs'
 import {launch,site} from './cinema.mjs'
@@ -55,6 +55,53 @@ async function choose(signal){
  return stdout.trim()
 }
 const captions=new Map()
+// Preview frames never consume a viewer's playback slots or read caller-supplied paths.
+const thumbnailCache=new Map()
+let thumbnailJob,thumbnailReadyAt=0
+function resetThumbnails(){
+ thumbnailCache.clear()
+ thumbnailJob?.task.child.kill()
+ thumbnailJob=null;thumbnailReadyAt=0
+}
+async function sendThumbnail(q,current,res,done){
+ if(!current)return done(403)
+ const movie=q.get('movie'),t=q.get('t')
+ if(!file||state.mode!=='file'||state.radio||!movie||movie!==state.movieKey)return done(404)
+ if(!/^(0|[1-9]\d{0,6})$/.test(t)||!(Number(t)<state.duration))return done(400)
+ const peer=current[1],now=Date.now()
+ if(now<peer.nextThumbnail||peer.readingThumbnail)return done(429)
+ peer.nextThumbnail=now+150
+ let frame=thumbnailCache.get(t)
+ if(!frame){
+  // A single one-thread decode for the room. Coalesce equal requests and
+  // drop competing ones rather than queuing work as the pointer moves.
+  if(!thumbnailJob&&now>=thumbnailReadyAt){
+   thumbnailReadyAt=now+250
+   const task=run(ffmpeg,['-nostdin','-v','error','-threads','1','-filter_threads','1',
+    ...inputOptions,'-ss',t,'-i',file,'-map','0:V:0','-an','-sn','-dn','-frames:v','1',
+    '-vf','scale=224:126:force_original_aspect_ratio=decrease,pad=224:126:(ow-iw)/2:(oh-ih)/2,setsar=1',
+    '-c:v','mjpeg','-q:v','5','-threads','1','-f','image2pipe','pipe:1'],
+    {encoding:'buffer',windowsHide:true,maxBuffer:65536,timeout:3000})
+   const job=thumbnailJob={t,task}
+   job.result=task.then(({stdout})=>{
+    if(job!==thumbnailJob||!stdout.length)return
+    // At most 96 JPEGs of 64 KiB, only for this movie.
+    if(thumbnailCache.size>=96)thumbnailCache.delete(thumbnailCache.keys().next().value)
+    thumbnailCache.set(t,stdout)
+    return stdout
+   }).catch(()=>null).finally(()=>{if(job===thumbnailJob)thumbnailJob=null})
+  }
+  if(thumbnailJob?.t!==t)return done(429)
+  peer.readingThumbnail=true
+  try{frame=await thumbnailJob.result}finally{peer.readingThumbnail=false}
+  if(res.destroyed)return
+  if(clients.get(current[0])!==peer||movie!==state.movieKey)return done(409)
+  if(!frame)return done(422)
+ }
+ res.setHeader('Content-Type','image/jpeg')
+ res.setHeader('Content-Length',frame.length)
+ return done(200,frame)
+}
 function trackList(streams,type){
  const languages={rus:'Русский',ru:'Русский',eng:'Английский',en:'Английский',ukr:'Украинский',fra:'Французский',fre:'Французский',jpn:'Японский',deu:'Немецкий',ger:'Немецкий',spa:'Испанский',ita:'Итальянский',kor:'Корейский',chi:'Китайский',zho:'Китайский'}
  return streams.filter(t=>t.codec_type===type).map((t,index)=>{
@@ -143,7 +190,7 @@ let funnel=null,approval='',progress=''
 function viewers(req,res){
  const pathname=req.url.split('?')[0]
  const allowed=req.method==='POST'?['/entry','/chat','/sync','/leave','/rtc','/suggest','/upload']:
-  req.method==='GET'?['/','/favicon.ico','/events','/time','/video','/background','/part','/watch','/subtitles']:
+  req.method==='GET'?['/','/favicon.ico','/events','/time','/bandwidth','/video','/background','/part','/watch','/subtitles','/thumbnail']:
   req.method==='HEAD'?['/video','/background']:[]
  if(!allowed.includes(pathname)||req.headers['sec-fetch-site']==='cross-site'&&pathname!=='/'){
   res.writeHead(403);res.end();return
@@ -248,7 +295,7 @@ let room=key()
 const appVersion=JSON.parse(fs.readFileSync(new URL('./package.json',import.meta.url),'utf8')).version
 const english=JSON.parse(fs.readFileSync(new URL('./english.json',import.meta.url),'utf8'))
 const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8').replace('{{VERSION}}',appVersion)
- .replace('/* playback helpers */',()=>[streamMeter,chooseStep,clockShift,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown].join('\n'))
+ .replace('/* playback helpers */',()=>[streamMeter,chooseStep,clockShift,bufferMonitor,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown].join('\n'))
  .replace('{{ENGLISH}}',()=>JSON.stringify(english).replaceAll('<','\\u003c'))
  .replace('{{VIDEO_RATES}}',JSON.stringify({menuRates,adaptiveRates}))
 const localTabs=new Set()
@@ -258,6 +305,10 @@ const policy="default-src 'none'; script-src 'sha256-"+hash+"'; style-src 'unsaf
 const clients=new Map(), listeners=new Set(), chat=[]
 let state={mode:'empty',rev:0}, file, busy=false, generation=0
 const send=(r,type,data)=>{
+ if(type==='state'&&clients.get(r)?.guest&&!data.radio&&['file','live'].includes(data.mode)){
+  const field=data.mode==='file'?'rate':'liveRate'
+  data={...data,[field]:ceilingFor(clients.get(r))}
+ }
  if(r.destroyed||r.writableEnded)return
  if(r.writableLength>512*1024){r.destroy();return}
  r.write('event: '+type+'\ndata: '+JSON.stringify(data)+'\n\n')
@@ -266,6 +317,70 @@ function tellGuests(type,data){
  for(const [r,c] of clients)if(c.guest)send(r,type,data)
 }
 function broadcast(type,data){for(const r of clients.keys())send(r,type,data)}
+
+// A single private transfer to the current room, never a public speed test.
+const sampleBlock=randomBytes(512*1024)
+let sampling=null,lastCheck=0,allocationTimer
+const viewersNow=()=>[...clients.values()].filter(c=>c.guest)
+function connectionResults(){
+ const guests=viewersNow()
+ const tested=guests.filter(c=>c.mbps>0)
+ const mbps=tested.length?Math.min(...tested.map(c=>c.mbps)):0
+ const summary={guests:guests.length,tested:tested.length,rate:suggestedRate(mbps)}
+ for(const [r,c] of clients)if(c.admin)send(r,'networkReport',summary)
+}
+function testRoute(c,req,res,done){
+ if(!c?.guest||req.method!=='GET'||req.headers['x-zal']!=='1')return done(403)
+ const now=Date.now()
+ if(c.lastTest&&now-c.lastTest<20000)return done(429)
+ if(sampling||now-lastCheck<220)return done(409)
+ sampling=res
+ c.lastTest=lastCheck=now
+ const token=key()
+ c.test={token,at:now}
+ const release=()=>{if(sampling===res)sampling=null}
+ res.once('close',release)
+ res.once('finish',release)
+ res.setTimeout(8000,()=>res.destroy())
+ res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':sampleBlock.length,'X-Sample':token})
+ res.end(sampleBlock)
+}
+function acceptSample(c,q){
+ if(!c.test||c.test.token!==q.get('sample')||Date.now()-c.test.at>15000)return false
+ c.test=null
+ const mbps=Number(q.get('mbps'))
+ if(!Number.isFinite(mbps)||mbps<=0||mbps>10000)return false
+ c.mbps=mbps
+ connectionResults()
+ scheduleSharing()
+ return true
+}
+function ceilingFor(c){
+ const fallback=(state.mode==='live'?state.liveRate:state.rate)||0
+ if(!c?.guest||state.radio||!['file','live'].includes(state.mode))return fallback
+ if(c.allocatedRev!==state.rev){
+  const peers=viewersNow()
+  c.ceiling=splitUpload(peers,state,settings())[peers.indexOf(c)]??fallback
+  c.allocatedRev=state.rev
+ }
+ return c.ceiling
+}
+function scheduleSharing(delay=800){
+ clearTimeout(allocationTimer)
+ if(state.radio||!['file','live'].includes(state.mode))return
+ allocationTimer=setTimeout(()=>{
+  if(state.radio||!['file','live'].includes(state.mode))return
+  const peers=viewersNow(),caps=splitUpload(peers,state,settings())
+  for(const [r,c] of clients){
+   if(!c.guest)continue
+   const rate=caps[peers.indexOf(c)]
+   if(c.allocatedRev===state.rev&&c.ceiling===rate)continue
+   c.allocatedRev=state.rev;c.ceiling=rate
+   send(r,'allowance',{rev:state.rev,rate})
+  }
+ },delay)
+ allocationTimer.unref()
+}
 function roster(){broadcast('people',participants(clients.values()))}
 setInterval(()=>{if(clients.size)roster()},3000).unref()
 setInterval(()=>expire(clients,Date.now()),10000).unref()
@@ -290,6 +405,7 @@ function endBackground(){
  backgroundReaders.clear()
 }
 function publishState(){
+ planFade()
  if(!roomIdle())endBackground()
  broadcast('state',{...state,outputRate,background:backgroundInfo()})
 }
@@ -372,7 +488,7 @@ function watchLive(req,res,id,q){
  if(!viewer||state.src===id)return res.writeHead(403).end()
  for(const r of listeners)if(r.viewer===id)r.destroy()
  res.viewer=id;res.gen=++generation
- res.limit=viewerRate(state.liveRate||0,Number(q.get('limit')))
+ res.limit=viewerRate(ceilingFor(viewer),Number(q.get('limit')))
  res.writeHead(200,{'Content-Type':'application/octet-stream','X-Accel-Buffering':'no'})
  res.flushHeaders()
  listeners.add(res)
@@ -417,14 +533,75 @@ function audioItem(name,label){
  const real=localMedia(name,true)
  return {mode:'file',path:real,title:typeof label==='string'&&label.trim()?label.trim().slice(0,90):path.basename(real),uid:key()}
 }
-async function playAudio(item,signal){
+// Crossfade belongs to one pair of consecutive local tracks. Clients receive
+// an opaque handle only near the end, never an arbitrary playlist file path.
+let fadeEnabled=false,fadeRepeat=false,fadePair=null,fadeTimer
+function fadeNext(){
+ if(!fadeEnabled||!state.radio||state.mode!=='file'||state.finished||playlist.length<2)return
+ const i=playlist.findIndex(t=>t.uid===state.trackId)
+ if(i<0)return
+ const next=playlist[i+1]||(fadeRepeat&&playlist[0])
+ if(next?.mode==='file')return next
+}
+function fadePacket(){
+ return {enabled:fadeEnabled,repeat:fadeRepeat,pair:fadePair?.info||null}
+}
+function endFade(carry=false){
+ clearTimeout(fadeTimer)
+ const pair=fadePair
+ fadePair=null
+ if(!pair)return
+ pair.job.abort()
+ for(const response of pair.readers){
+  if(carry)active.add(response)
+  else response.destroy()
+ }
+}
+function planFade(){
+ clearTimeout(fadeTimer)
+ const item=fadeNext()
+ const wait=state.duration-state.t-(state.playing?Math.max(0,Date.now()-state.at)/1000:0)
+ if(fadePair&&(fadePair.item!==item||fadePair.rev!==state.rev||wait>11)){
+  endFade()
+  broadcast('crossfade',fadePacket())
+ }
+ if(!item||!state.playing||state.duration<6||fadePair||wait<1)return
+ if(wait>10){
+  fadeTimer=setTimeout(planFade,Math.min(3600000,Math.ceil((wait-10)*1000))).unref()
+  return
+ }
+ const pair=fadePair={item,rev:state.rev,readers:new Set(),job:new AbortController()}
+ inspectAudio(item,pair.job.signal).then(data=>{
+  // Only a seekable native audio file can be promoted without a second load.
+  if(pair!==fadePair||data.convert||data.duration<6)return
+  const seconds=Math.min(3,state.duration/3,data.duration/3)
+  pair.data=data
+  pair.info={id:key(),rev:pair.rev,uid:item.uid,seconds}
+  broadcast('crossfade',fadePacket())
+ }).catch(()=>{}) // A bad or unsupported track keeps the ordinary next path.
+}
+function consumeFade(item,d){
+ const pair=fadePair
+ if(!d.ended||!state.playing||!pair?.info||d.fade!==pair.info.id||pair.rev!==state.rev||
+    item!==pair.item||item!==fadeNext())return
+ const endAt=state.at+(state.duration-state.t)*1000
+ if(Math.abs(Date.now()-endAt)>1200)return
+ return {id:pair.info.id,at:endAt-1000*pair.info.seconds,data:pair.data}
+}
+async function inspectAudio(item,signal){
  const real=localMedia(item.path,true),ext=path.extname(real).toLowerCase()
  const {stdout}=await run(ffprobe,['-v','error',...inputOptions,'-select_streams','a:0','-show_entries','stream=codec_name:format=duration','-of','json',real],{timeout:15000,windowsHide:true,signal})
  signal.throwIfAborted()
  const meta=JSON.parse(stdout),duration=Number(meta.format.duration),codec=meta.streams[0]?.codec_name
  if(!codec||!Number.isFinite(duration)||duration<=0)throw Error()
  const convert=!({'.mp3':['mp3'],'.wav':['pcm_s16le'],'.flac':['flac'],'.m4a':['aac'],'.ogg':['vorbis','opus'],'.opus':['opus']}[ext]||[]).includes(codec)
- change('file',item.title,'',convert?'audio/mpeg':audioTypes[ext],{trackId:item.uid,convert,duration,rate:0,audios:[],subs:[],defaultAudio:0,movieKey:key()},true)
+ return {real,mime:convert?'audio/mpeg':audioTypes[ext],duration,convert}
+}
+async function playAudio(item,signal,d){
+ const carry=consumeFade(item,d)
+ const {real,mime,duration,convert}=carry?.data||await inspectAudio(item,signal)
+ if(carry&&localMedia(item.path,true)!==real)throw Error()
+ change('file',item.title,'',mime,{trackId:item.uid,convert,duration,rate:0,audios:[],subs:[],defaultAudio:0,movieKey:key(),fadeId:carry?.id},true,'',carry)
  file=real
 }
 function encodeSound(res,from){
@@ -487,6 +664,7 @@ function offerError(done,error){
  return done(code==='DISABLED'?403:code==='BUSY'?429:409,code)
 }
 function publishQueue(){
+ planFade()
  collectMedia()
  if(playlist.length<2)unmixed=null
  broadcast('mix',isRadio()&&!!unmixed)
@@ -521,7 +699,7 @@ async function advance(d){
  try{
   if(d.ended){remember(true);currentMovie=''}
   if(isRadio()&&item.mode==='url')change('url',item.title,item.src,'',{trackId:item.uid},true)
-  else if(isRadio())await playAudio(item,job.signal)
+  else if(isRadio())await playAudio(item,job.signal,d)
   else if(item.mode==='file')await openMovie(item.path,false,true,item.temporary?item.title:'')
   else change(item.mode,item.title,item.src,'',{},true)
   if(!isRadio()&&!job.signal.aborted){upcoming.splice(index,1);publishQueue()}
@@ -530,6 +708,17 @@ async function advance(d){
 
 // Short lead for a warm start. Give a new encoder a head start on cold seeks.
 // Reports can only select a bounded delay, never hold the whole room open.
+// Schedule a single start on the room clock. Replay after a normal pause
+// and seeks during playback retain the short synchronization lead.
+function startWindow(playing,t,seek){
+ const now=Date.now()
+ const pending=state.countdown&&state.playing&&state.at>now
+ if(!playing)return {at:now,countdown:false,started:!!state.started&&!pending}
+ if(pending)return {at:state.at,countdown:true,started:true}
+ const countdown=!state.radio&&settings().countdown&&(!state.started||state.finished)
+ const lead=countdown?3000:(!state.playing||seek)?startLead(t,seek):0
+ return {at:now+lead,countdown,started:true}
+}
 function startLead(t,seek){
  if(state.mode!=='file'||state.radio)return 0
  const guests=[...clients.values()].filter(c=>c.guest)
@@ -542,6 +731,7 @@ function startLead(t,seek){
  return warm?lead:Math.min(950,lead+560)
 }
 function releaseMedia(){
+ resetThumbnails()
  collectMedia()
  for(const item of captions.values())item.kill?.();captions.clear()
  for(const r of listeners)r.end()
@@ -570,12 +760,17 @@ function switchLibrary(music){
  publishState()
  publishQueue()
 }
-function change(mode,title='',src='',mime='',extra={},autoplay=false,identity=''){
+function change(mode,title='',src='',mime='',extra={},autoplay=false,identity='',carry){
  remember()
  currentMovie=identity||(mode==='url'&&!isRadio()?movieId(src):'')
  const resume=positions.get(currentMovie)||0
  releaseMedia()
- state={...extra,resume,radio:isRadio(),mode,title,src,mime,rev:state.rev+1,t:0,at:Date.now()+(autoplay?700:0),playing:autoplay&&!resume}
+ if(carry)endFade(true)
+ state={...extra,resume,radio:isRadio(),mode,title,src,mime,rev:state.rev+1,t:0,at:carry?.at??Date.now()+(autoplay?700:0),playing:autoplay&&!resume}
+ if(state.playing&&!state.radio&&['file','url'].includes(mode)){
+  state.started=true
+  if(settings().countdown){state.countdown=true;state.at=Date.now()+3000}
+ }
  publishState()
 }
 // Use the same byte-range checks for cached audio and original media.
@@ -685,9 +880,21 @@ async function handler(req,res){
  if(p==='/hardware'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
   await identify(ffmpeg);return done(200,JSON.stringify(working()))
  }
+ if(p==='/bandwidth')return testRoute(current?.[1],req,res,done)
+ if(p==='/retest'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
+  if(!viewersNow().length)return done(409)
+  let ready=false
+  for(const [r,c] of clients)if(c.guest&&(!c.lastTest||Date.now()-c.lastTest>=20000)){
+   send(r,'testConnection',true);ready=true
+  }
+  if(!ready)return done(429)
+  return done()
+ }
  if(p==='/settings'&&admin&&req.method==='POST'&&req.headers['x-zal']==='1'){
   if(q.get('encoder')&&q.get('encoder')!=='cpu')await identify(ffmpeg)
+  if(q.has('uploadMbps')&&(!/^\d{1,4}$/.test(q.get('uploadMbps'))||Number(q.get('uploadMbps'))<2||Number(q.get('uploadMbps'))>1000))return done(400)
   saveSettings(q)
+  scheduleSharing(0)
   if(q.has('guestAdds')){
    requests.setEnabled(q.get('guestAdds')==='true')
    broadcast('guestAdds',requests.enabled)
@@ -731,11 +938,12 @@ async function handler(req,res){
   res.writeHead(200,{'Content-Type':'text/event-stream','X-Accel-Buffering':'no'})
   const c={guest,person:req.person,last:Date.now(),streams:new Set(),id,name:((guest?req.viewerName:q.get('name'))||'Гость').slice(0,24),admin:false}
   clients.set(res,c)
+  if(guest){scheduleSharing();connectionResults()}
   const owner=gate
   res.on('close',()=>{
    c.parts?.pipe.destroy()
    const removed=clients.delete(res)
-   if(removed&&guest)owner.release(id)
+   if(removed&&guest){owner.release(id);scheduleSharing(3500);connectionResults()}
    if(guest&&c.offer){
     for(const [r,user] of clients)if(user.admin)send(r,'rtc',{type:'bye',peer:id,tag:c.offer.tag})
    }
@@ -747,9 +955,21 @@ async function handler(req,res){
    }
   })
   send(res,'guestAdds',requests.enabled)
-  send(res,'state',{...state,outputRate,background:backgroundInfo(),serverNow:Date.now()});send(res,'mix',isRadio()&&!!unmixed);send(res,'queue',publicQueue());send(res,'history',chat);roster();return
+  send(res,'state',{...state,outputRate,background:backgroundInfo(),serverNow:Date.now()});send(res,'mix',isRadio()&&!!unmixed);send(res,'queue',publicQueue());send(res,'history',chat);send(res,'crossfade',fadePacket());roster();return
  }
  if(p==='/time'){
+  if(current&&guest){
+   const peer=current[1]
+   if(q.has('sample')){
+    if(!acceptSample(peer,q))return done(400)
+    return done(200,String(suggestedRate(peer.mbps)))
+   }
+   const choice=q.has('quality')?Number(q.get('quality'))||0:peer.choice||0
+   if((!choice||adaptiveRates.includes(choice))&&choice!==(peer.choice||0)){
+    peer.choice=choice
+    if(settings().saver)scheduleSharing()
+   }
+  }
   if(current&&q.has('rtt')){
    const c=current[1],ms=Number(q.get('rtt'))
    if(Number.isInteger(ms)&&ms>=0&&ms<=30000&&(!c.sample||Date.now()-c.sample>900)){
@@ -763,6 +983,7 @@ async function handler(req,res){
   }
   return done(200,String(Date.now()))
  }
+ if(p==='/thumbnail')return req.method==='GET'?await sendThumbnail(q,current,res,done):done(405)
  if(p==='/subtitles'&&file&&q.get('movie')===state.movieKey){
   const n=Number(q.get('track'))
   if(!state.subs.some(t=>t.index===n))return done(404)
@@ -804,11 +1025,25 @@ async function handler(req,res){
   res.once('close',()=>backgroundReaders.delete(res))
   return await sendMedia(req,res,done,track.path,'audio/mpeg',guest?80000:0)
  }
+ if(p==='/video'&&q.has('fade')){
+  if(!current||!state.radio||state.mode!=='file')return done(404)
+  const id=q.get('fade'),rev=Number(q.get('rev'))
+  const pending=fadePair?.info&&id===fadePair.info.id&&rev===state.rev&&fadePair.rev===rev
+  const promoted=!!id&&id===state.fadeId&&rev+1===state.rev
+  if(!pending&&!promoted)return done(404)
+  const readers=pending?fadePair.readers:active
+  readers.add(res)
+  res.once('close',()=>{readers.delete(res);active.delete(res)})
+  const src=pending?fadePair.data:{real:file,mime:state.mime}
+  if(localMedia(src.real,true)!==src.real)return done(404)
+  return await sendMedia(req,res,done,src.real,src.mime)
+ }
  if(p==='/video'&&file&&Number(q.get('rev'))===state.rev){
   active.add(res);res.once('close',()=>active.delete(res))
   const remoteClient=guest||!!relay
   const limit=Number(q.get('limit'))
-  const rate=remoteClient&&!state.radio&&state.duration>0?viewerRate(state.rate||0,limit):0
+  const recipient=relay?[...clients.values()].find(c=>c.id===relay&&c.guest):current?.[1]
+  const rate=remoteClient&&!state.radio&&state.duration>0?viewerRate(ceilingFor(recipient),limit):0
   const track=Number(q.get('audio')??state.defaultAudio)
   if(!Number.isInteger(track)||track<0||track>=Math.max(1,state.audios.length))return done(400)
   if(guest&&mode==='fx'&&rate&&q.has('part')&&!state.radio&&req.method==='GET'){
@@ -873,12 +1108,18 @@ async function handler(req,res){
   if(msg.text){chat.push(msg);if(chat.length>80)chat.shift();broadcast('chat',msg)}
  }else if(p==='/sync'&&['file','url'].includes(state.mode)&&d.rev===state.rev&&Number.isFinite(d.t)){
   const t=Math.min(state.duration||864000,Math.max(0,d.t))
-  const lead=d.playing&&(!state.playing||d.seek)?startLead(t,d.seek):0
+  const window=startWindow(!!d.playing,t,d.seek)
   // Resume just before the next idle check must also get a complete grace period.
   if(mode==='fx'&&d.playing&&!state.playing)for(const peer of clients.values())peer.parts?.touch()
-  Object.assign(state,{resume:0,finished:false,playing:!!d.playing,t,at:Date.now()+lead})
+  Object.assign(state,{resume:0,finished:false,playing:!!d.playing,t,...window})
   publishState();remember()
  }else if(!admin)return done(403)
+ else if(p==='/crossfade'){
+  if(typeof d.enabled!=='boolean'||typeof d.repeat!=='boolean')return done(400)
+  fadeEnabled=d.enabled;fadeRepeat=d.repeat
+  planFade()
+  broadcast('crossfade',fadePacket())
+ }
  else if(p==='/background')return await setBackground(d,res,done)
  else if(p==='/radio'){
   if(busy||radioPicker)return done(409,'Сначала закрой окно выбора.')
@@ -963,7 +1204,7 @@ async function handler(req,res){
   }catch{return done(400,'Не удалось открыть видео. Проверь путь, доступ к файлу и установку FFmpeg.')}
   finally{if(busy===job)busy=false}
  }
- else if(p==='/hello'){c.admin=true;send(current[0],'requests',requests.list());roster();if(state.mode==='live'&&state.src===id)for(const r of listeners)notifyRecorder('record',{gen:r.gen,limit:r.limit})}
+ else if(p==='/hello'){c.admin=true;connectionResults();send(current[0],'requests',requests.list());roster();if(state.mode==='live'&&state.src===id)for(const r of listeners)notifyRecorder('record',{gen:r.gen,limit:r.limit})}
  else if(busy)return done(409,'Дождись открытия файла.')
  else if(p==='/clear'){
   const ended=state.mode!=='empty'
@@ -1064,6 +1305,8 @@ function report(){
 function stop(){
  if(stopping)return
  stopping=true
+ resetThumbnails()
+ endFade()
  bgJob?.abort();endBackground()
  const viewers=[...clients].filter(([,c])=>c.guest)
  // Deliver the final event before the tunnel goes down. A network failure alone is not a goodbye.

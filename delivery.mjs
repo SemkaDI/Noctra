@@ -14,6 +14,43 @@ export function frameSize(rate){
  return [640,360]
 }
 
+
+// The probe includes transfer time and part of the handshake. Leave room
+// for audio, competing traffic and bitrate peaks on the same connection.
+export function suggestedRate(mbps){
+ if(!Number.isFinite(mbps)||mbps<=0)return null
+ return adaptiveRates.filter(rate=>rate+.16<=mbps*.74).at(-1)||adaptiveRates[0]
+}
+
+// Max-min sharing. A viewer with a slow route leaves more bandwidth for
+// everyone else. A low manual selection also frees its unused share without
+// locking the selector at that value. Each open playback tab consumes traffic.
+export function splitUpload(peers,media,options){
+ const live=media.mode==='live',ceiling=(live?media.liveRate:media.rate)||0
+ const base=peers.map(()=>ceiling)
+ if(!options.saver||!peers.length||media.radio||!live&&!(media.mode==='file'&&media.duration>0))return base
+ const original=!live&&!ceiling&&!media.convert&&media.bitrate>0
+ const targets=peers.map(p=>Math.min(
+  ceiling||Infinity,original?media.bitrate:Infinity,suggestedRate(p.mbps)||Infinity
+ ))
+ // Reserve ~15% for network overhead and a separate audio allowance.
+ const available=Math.max(.75*peers.length,options.uploadMbps*.85-.16*peers.length)
+ const demand=targets.map((max,i)=>Math.min(max,peers[i].choice||Infinity))
+ return targets.map((target,i)=>{
+  let left=available,count=peers.length
+  const others=demand.filter((_,k)=>k!==i).sort((a,b)=>a-b)
+  for(const other of others){
+   if(other>=left/count)break
+   left-=other
+   count--
+  }
+  const cap=Math.min(left/count,target)
+  // Never start an encoder just to make a small compatible original larger.
+  if(original&&media.bitrate<=cap)return 0
+  return adaptiveRates.filter(rate=>rate<=cap).at(-1)||adaptiveRates[0]
+ })
+}
+
 // Only identical, simultaneous requests share an encoder. Every HTTP response
 // still has its own TCP flow control. Keep the initial MP4 header for late joins.
 const joining=new Map()

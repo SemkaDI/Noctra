@@ -247,3 +247,73 @@ test('Idle music survives restarting the room, stops on pause and returns after 
   assert.equal((await fetch(url)).status,404)
  })
 })
+
+test('The room shares one countdown, cancels on pause and honours opt-out', {timeout:14000}, async t=>{
+ const dir=await mkdtemp(path.join(os.tmpdir(),'noctra-clock-'))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ await withRoom(dir,async({read,post,headers,base,query})=>{
+  await read('queue')
+  assert.equal((await fetch(base+'bandwidth'+query,{headers})).status,403)
+  await post('retest',{},409)
+  assert.equal((await fetch(base+'settings'+query+'&limit=3&uploadMbps=1',{method:'POST',headers})).status,400)
+  await post('url',{src:'https://example.invalid/first.mp4'})
+  const {rev}=await read('state')
+  const sync=async(playing,t,seek=false)=>{
+   await post('sync',{playing,t,rev,seek})
+   return read('state')
+  }
+  const before=Date.now(),first=await sync(true,0)
+  assert.equal(first.countdown,true)
+  assert.ok(first.at>=before+3000&&first.at<=Date.now()+3000)
+  assert.equal((await sync(true,11,true)).at,first.at)
+  assert.equal((await sync(false,11)).countdown,false)
+  assert.equal((await sync(true,11)).countdown,true)
+  await sync(false,11)
+  const url=base+'settings'+query+'&limit=3&saver=true&uploadMbps=5&countdown=false'
+  assert.equal((await fetch(url,{method:'POST',headers})).status,200)
+  const started=await sync(true,11)
+  assert.equal(started.countdown,false)
+  assert.ok(started.at<Date.now()+3000)
+ })
+})
+
+test('Crossfade only serves a pending local track to the current room and revokes it on cancel',{
+ timeout:18000,skip:!existsSync(ffmpeg)||!existsSync('runtime/ffprobe.exe')
+},async t=>{
+ const dir=await mkdtemp(path.join(os.tmpdir(),'noctra-fade-'))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ await withRoom(dir,async({read,post,headers,base,query})=>{
+  const initial=await read('crossfade')
+  assert.equal(initial.enabled,false)
+  await post('crossfade',{enabled:true,repeat:false},403,{...headers,authorization:''})
+  await post('crossfade',{enabled:true},400)
+  await post('radio',{enabled:true})
+  const music=await read('state')
+  await read('queue')
+  let queue
+  for(const name of ['first','second']){
+   const file=path.join(dir,name+'.wav')
+   execFileSync(ffmpeg,['-nostdin','-v','error','-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','9','-c:a','pcm_s16le',file],{windowsHide:true})
+   await post('playlist',{action:'path',config:{path:file,label:name}})
+   queue=await read('queue')
+  }
+  await post('crossfade',{enabled:true,repeat:false})
+  assert.equal((await read('crossfade')).pair,null)
+  await post('next',{rev:music.rev,uid:queue[0].uid})
+  const first=await read('state')
+  assert.ok(!first.countdown)
+  const {pair}=await read('crossfade')
+  assert.equal(pair.uid,queue[1].uid)
+  assert.equal(pair.seconds,3)
+  assert.ok(!JSON.stringify(pair).includes('.wav'))
+  const url=base+'video'+query+'&rev='+first.rev+'&fade='+pair.id
+  assert.equal((await fetch(url+'x')).status,404)
+  assert.equal((await fetch(url.replace(query,'?id='+randomUUID()))).status,403)
+  const part=await fetch(url,{headers:{Range:'bytes=0-63'}})
+  assert.equal(part.status,206)
+  assert.equal((await part.arrayBuffer()).byteLength,64)
+  await post('crossfade',{enabled:false,repeat:false})
+  assert.equal((await read('crossfade')).pair,null)
+  assert.equal((await fetch(url)).status,404)
+ })
+})

@@ -35,7 +35,12 @@ export function parkedState(state,now=Date.now()){
  if(!['url','file'].includes(state.mode))return null
  const elapsed=state.playing?Math.max(0,now-state.at)/1000:0
  const t=Math.min(state.duration||864000,state.t+elapsed)
- return {...state,t,playing:false}
+ const parked={...state,t,playing:false}
+ if(state.countdown){
+  if(state.playing&&state.at>now)parked.started=false
+  parked.countdown=false
+ }
+ return parked
 }
 
 export function audioLink(item){

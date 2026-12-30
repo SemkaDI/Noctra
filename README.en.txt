@@ -1,5 +1,5 @@
 NOCTRA  /  Watch movies and listen to music together
-Windows 10 and 11 x64  ·  0.11.1
+Windows 10 and 11 x64  ·  0.12.0
 By Semka, developed with help from AI. Noctra code is licensed under GPL-3.0-only.
 
 GET STARTED
@@ -16,6 +16,13 @@ CONNECTIONS
 • fxTunnel — install the CLI on the host PC using the link in Noctra. If prompted, sign in and confirm only a code from a session you started. Never share that code. Guests may need to click Continue on the fxTunnel warning page.
 • Anyone with the guest link can enter an unprotected room. Public tunnel providers handle the traffic. Use a password, invite trusted people and close the room when finished. Do not share private URLs, screenshots of invitation codes or local profiles.
 • In Settings → System, the host can choose how to handle helper apps on exit. Closing the Radmin window may leave its service active. If automatic fxTunnel shutdown is off, declining the exit confirmation keeps the room running.
+
+PLAYBACK AND CONNECTION
+• Movies preload during a shared three-second countdown. Ordinary pauses resume without repeating it. The host can turn it off under Settings → Video & network.
+• Hover over the timeline or drag the slider for a preview of a local movie. External links show the time only.
+• Settings → Video & network → Room connection measures the route to the room using a 512 KiB sample. A brief suggestion appears once when idle or paused. Retest after 20 seconds. WebRTC video may travel over a different path.
+• The host sees the number tested and a suggestion based on the slowest measured route. Data saver is off by default. Turn it on and enter a total upload target in Mbps for local movies and live streams. This is a target, with possible peaks and a floor of 0.75 Mbps per viewer plus audio. External links and music are unaffected.
+• Under Settings → Look & chat, the host can enable Crossfade tracks. Overlap lasts up to three seconds for consecutive compatible local tracks of at least six seconds each. Devices without independent volume control use normal transitions.
 
 CINEMA
 • Click Open movie or Paste path. Local files play from the host PC without a separate upload. Guests can save media sent to their browsers.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {adaptiveRates} from '../delivery.mjs'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-import {streamMeter,clockShift,chooseStep,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown} from '../playback.mjs'
+import {streamMeter,clockShift,chooseStep,bufferMonitor,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown} from '../playback.mjs'
 
 test('A measured 2.4 Mbps stream skips the unsustainable 3 Mbps step',()=>{
  const slow=streamMeter(),fast=streamMeter()
@@ -236,4 +236,100 @@ test('Signal icons use four compact segments and give missing samples a neutral 
   assert.equal(el['aria-label'],el.title)
   if(!level)assert.equal(el.title,'Нет данных')
  }
+})
+
+test('Playback gaps grow the reserve even with low RTT, while intentional backpressure cannot',()=>{
+ const tracker=bufferMonitor()
+ const policy=rate=>bufferPolicy([{rtt:24}],false,false,false,tracker.extra,rate)
+ const initial=policy(6)
+ for(let i=0;i<50;i++)tracker.sample(300*i,.3*i,12)
+ assert.equal(tracker.extra,0)
+ for(let i=50;i<62;i++)tracker.sample(300*i,.3*i,12-(i-49)*.3)
+ const larger=policy(6)
+ assert.ok(larger.ahead>=initial.ahead+5&&larger.paused>=initial.paused+5)
+ assert.ok(larger.target<1)
+ assert.equal(tracker.draining,true)
+ for(let i=62;i<72;i++)tracker.sample(300*i,.3*i,9+(i-62)*.3)
+ assert.equal(tracker.growing,true)
+ tracker.idle()
+ assert.equal(tracker.growing,false)
+ assert.ok(tracker.extra>0)
+ for(let i=100;i<350;i++)tracker.sample(300*i,.3*i,17,true)
+ assert.equal(tracker.extra,0)
+ for(let i=350;i<400;i++)tracker.sample(300*i,.3*i,22-(i-350)*.3)
+ assert.equal(tracker.extra,10)
+ const high=policy(15)
+ assert.ok(high.history>=4&&high.ahead<=24)
+ assert.ok((high.history+high.ahead+6)*15.2/8<=72)
+ assert.ok(bufferPolicy([{rtt:450}],true,true,true,tracker.extra).target<=2.6)
+})
+
+test('Pauses, discontinuous seeks and timer throttling do not invent delivery gaps',()=>{
+ const tracker=bufferMonitor()
+ tracker.sample(0,0,9)
+ tracker.sample(400,4,5)
+ tracker.sample(900,4.5,4.5)
+ tracker.idle()
+ tracker.sample(1300,4.5,4.5)
+ tracker.sample(1900,4.5,4.5)
+ tracker.sample(4900,4.5,4.5)
+ tracker.sample(5400,1,8)
+ tracker.sample(6000,1,8)
+ assert.equal(tracker.extra,0)
+ assert.equal(tracker.draining,false)
+})
+
+test('A second Wi-Fi outage can use the reserve learned during the first',()=>{
+ function simulate(adaptive){
+  const tracker=bufferMonitor()
+  let ahead=12,pos=0,stalled=0
+  for(let i=0;i<236;i++){
+   const limit=bufferPolicy([{rtt:24}],false,false,false,adaptive?tracker.extra:0,6).ahead
+   const offline=(i>=10&&i<24)||(i>=156&&i<202)
+   const play=Math.min(.3,ahead)
+   ahead-=play;pos+=play;stalled+=.3-play
+   // The host encodes 1.25 seconds of content per second. During a
+   // local hold, let the queue drain naturally before reading again.
+   const holding=ahead>=limit
+   if(!offline&&!holding)ahead+=.375
+   tracker.sample(300*i,pos,ahead,holding)
+  }
+  return stalled
+ }
+ assert.ok(simulate(false)>1.5)
+ assert.ok(simulate(true)<.1)
+})
+
+test('Firefox spectators keep pitch and never speed up toward starvation',()=>{
+ const ctx={delta:.34,ahead:3,remaining:100,goal:.75,playing:true,rate:1,pitch:true,firefox:true}
+ assert.equal(playbackPlan(ctx).speed,1.015)
+ assert.equal(playbackPlan({...ctx,delta:-.3}).speed,.985)
+ for(const change of [{host:true},{radio:true},{pitch:false},{draining:true},{ahead:.5},{remaining:.3}]){
+  assert.equal(playbackPlan({...ctx,...change}).speed,1)
+ }
+ assert.equal(playbackPlan({...ctx,delta:1.9}).jump,true)
+})
+
+test('Small offsets converge without a seek on Chromium and Firefox',()=>{
+ for(const firefox of [false,true]){
+  let delta=.31,rate=1
+  for(let i=0;i<24;i++){
+   const step=playbackPlan({delta,ahead:5,remaining:500,goal:.7,playing:true,rate,pitch:true,firefox})
+   assert.equal(step.jump,false)
+   rate=step.speed
+   delta-=rate-1
+  }
+  assert.ok(Math.abs(delta)<.06)
+  assert.equal(rate,1)
+ }
+})
+
+test('A scheduled countdown waits without retrying or abandoning its buffered video',()=>{
+ const ctx={locked:false,s:{mode:'file',playing:true,at:4000},Date:{now:()=>2000},offset:45,
+  v:{currentTime:7},progressAt:0,lastPosition:-1,reserveTracker:bufferMonitor(),loading:flag=>flag,
+  starved(){throw Error('Playback not scheduled yet')}}
+ const recover=clientFunction('recover',"$('retryStream').onclick=",ctx)
+ assert.equal(recover(),false)
+ assert.equal(ctx.progressAt,2000)
+ assert.equal(ctx.lastPosition,7)
 })

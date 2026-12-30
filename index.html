@@ -35,6 +35,23 @@ dialog{max-height:92dvh;overflow-y:auto}
 #guestCode small{display:block;line-height:1.45}
 #inviteCode{font-size:21px;letter-spacing:3px;color:var(--accent)}
 #net .row{flex-wrap:wrap}
+
+#preferences #uplink{width:88px}
+#routeCheck button{flex:none}
+#preferences #routeCheck{cursor:default}
+#startBadge{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:10;
+ width:clamp(62px,10vw,94px);aspect-ratio:1;border-radius:50%;place-items:center;pointer-events:none;
+ background:#0b0c14d9;border:2px solid var(--accent);box-shadow:0 6px 38px #0005;
+ font-size:clamp(28px,5vw,46px);font-weight:600;font-variant-numeric:tabular-nums;color:#fff}
+#startBadge:not([hidden]){display:grid}
+#stage.counting #loading{visibility:hidden}
+@media (prefers-reduced-motion:no-preference){
+ #startBadge{border-color:#ffffff30}
+ #startBadge::before{content:"";position:absolute;inset:-2px;border-radius:inherit;
+  background:conic-gradient(var(--accent) var(--remaining),transparent 0);mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
+ @keyframes noctraIn{from{opacity:.42;translate:0 5px}to{opacity:1;translate:0 0}}
+ .prefPage:not([hidden]),dialog[open],#radioCard:not([hidden]),#empty:not([hidden]){animation:noctraIn .2s ease-out}
+}
 </style>
 <style>
 body{--accent:#f6d29c;--line:#ffffff1a;--dim:#a4b9b6;background:radial-gradient(ellipse at 40% -50%,#18423f,transparent 65%),#0a1416;color:#edf4ee;font-family:"Segoe UI",system-ui,sans-serif}
@@ -137,6 +154,16 @@ main:fullscreen #full .mi:first-child,main:not(:fullscreen) #full .mi:last-child
 #controls :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #controls input[type=range]{appearance:none;display:block;margin:0;padding:0;height:22px;border:none;cursor:pointer;background:linear-gradient(to right,var(--accent) var(--fill,0%),#ffffff40 var(--fill,0%)) center/100% 4px no-repeat}
 #controls #vol{--fill:100%}
+#seekPreview{
+ --size:min(196px,56vw,42dvh);
+ position:fixed;z-index:11;pointer-events:none;display:grid;place-items:end center;
+ width:var(--size);left:clamp(calc(var(--start) + var(--size)/2),var(--at),calc(var(--end) - var(--size)/2));transform:translateX(-50%);
+ filter:drop-shadow(0 3px 8px #0007)
+}
+#seekFrame,#seekTime{grid-area:1/1}
+#seekFrame{display:block;width:100%;height:auto;border-radius:11px;border:1px solid #ffffff50;background:#000}
+#seekTime{padding:4px 9px;border-radius:7px;background:#060b12e8;color:#fff;font-size:12px;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums}
+#seekFrame:not([hidden])+#seekTime{margin-bottom:5px}
 #controls input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);box-shadow:0 1px 5px #0005}
 #controls input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--accent);box-shadow:0 1px 5px #0005}
 #controls input[type=range]::-moz-range-track{background:transparent}
@@ -517,7 +544,7 @@ button.songRow:hover{background:#ffffff0d}
 <label>Субтитры<select id="sub"></select></label>
 <button id="addSub">＋ Открыть свои SRT или VTT</button><input id="localSub" type="file" accept=".srt,.vtt" hidden>
 <label>Задержка субтитров в секундах<input id="subShift" type="number" step="0.1" value="0"></label>
-<small id="subNote"></small><button class="primary" id="langDone">Готово</button></dialog><section><div id="stage"><div hidden id="netTip" role="status"></div><div hidden id="loading" role="status">Подгрузка…</div><button hidden id="retryStream">Повторить подключение</button><video playsinline id="v"></video><div id="caption"></div><div id="empty"><div><small>NOCTRA</small><h1>Different places.<br>Same movie.</h1><p id="hint">Ждём, пока ведущий выберет фильм</p></div><canvas id="sky" aria-hidden="true" width="1800" height="1000"></canvas></div><div id="radioCard" hidden>
+<small id="subNote"></small><button class="primary" id="langDone">Готово</button></dialog><section><div id="stage"><div hidden id="netTip" role="status"></div><div hidden id="loading" role="status">Подгрузка…</div><button hidden id="retryStream">Повторить подключение</button><video playsinline preload="auto" id="v"></video><div hidden id="startBadge" role="timer" aria-live="polite"></div><div id="caption"></div><div id="empty"><div><small>NOCTRA</small><h1>Different places.<br>Same movie.</h1><p id="hint">Ждём, пока ведущий выберет фильм</p></div><canvas id="sky" aria-hidden="true" width="1800" height="1000"></canvas></div><div id="radioCard" hidden>
 <div class="deckHead"><span class="deckStatus"><span class="eq8" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="musicStatus"></span></span><button id="radioAdd"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Добавить музыку</button></div>
 <div class="artFrame"><div class="recordCase"><div id="vinyl"><span></span></div><canvas id="sleeve" width="720" height="720" aria-hidden="true"></canvas></div></div>
 <div class="songInfo"><div id="radioLine"></div><strong id="trackName" dir="auto"></strong><div id="byline" dir="auto"></div></div>
@@ -549,7 +576,9 @@ button.songRow:hover{background:#ffffff0d}
 <svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4"/></svg></button>
 </div>
 <input type="range" hidden id="seek" min="0" step=".1" value="0" aria-label="Перемотка">
-</div><div id="info"></div>
+</div>
+<div id="seekPreview" hidden aria-hidden="true"><canvas id="seekFrame" width="224" height="126" hidden></canvas><span id="seekTime"></span></div>
+<div id="info"></div>
 <nav hidden id="tools"><button class="primary" id="pick">＋ Открыть фильм</button><button id="pathBtn">Вставить путь</button><button id="compat" hidden>Режим совместимости</button><button id="share">Показать вкладку</button><button id="link">YouTube / ссылка</button><button id="stop" hidden>Завершить</button><button id="resetRoom" title="Остановить показ, убрать выбранный источник и очистить очередь">↺ Сбросить зал</button></nav>
 <div hidden id="source"><div class="row"><b id="sourceTitle" class="grow"></b><button id="closeSite" title="Закрыть сайт">×</button></div>
 <div class="row" style="flex-wrap:wrap"><select id="season" hidden></select><select id="episode" hidden></select><button hidden id="playerOnly">Только плеер</button><button id="air" class="primary">В эфир</button><button id="toSite">К сайту ↗</button><button id="again">Найти снова</button></div>
@@ -583,6 +612,7 @@ button.songRow:hover{background:#ffffff0d}
 <option value="3">Канун Рождества</option><option value="4">Новогодняя полночь</option></select></label>
 <label class="setting"><span>Ambient Light<small>Подсветка фона страницы в цветах видео</small></span><input id="ambient" type="checkbox" role="switch"></label>
 <label class="adjust" id="lightLevel" hidden><span>Яркость подсветки<output id="lightValue" for="lightPower"></output></span><input id="lightPower" type="range" min="5" max="100" step="5"></label>
+<label class="setting" id="musicFadeSetting" hidden><span>Плавный переход треков<small>Для всего зала. До 3 секунд перекрытия между совместимыми локальными треками.</small></span><input id="musicFade" type="checkbox" role="switch"></label>
 <div id="bgPrefs" hidden>
 <h3>Фоновая музыка</h3>
 <div id="bgCard">
@@ -601,12 +631,16 @@ button.songRow:hover{background:#ffffff0d}
 </div>
 <div id="prefMedia" class="prefPage" hidden>
 <h3>Подключение</h3>
+<div class="setting" id="routeCheck"><span>Связь с залом<small id="speedResult" role="status"></small></span><button type="button" id="speedRun">Проверить</button></div>
 <label class="setting"><span>Прямое видео · WebRTC<small>Включите с обеих сторон. Участники могут видеть сетевые адреса друг друга.</small></span><input id="directMode" type="checkbox" role="switch"></label>
 <details id="rtcMore"><summary>Дополнительно · STUN</summary>
 <label>Сервер STUN<input id="stun" type="text" maxlength="160" placeholder="stun:сервер:порт" autocomplete="off"></label>
 <small>Необязательно. Применяется при следующем подключении. Если прямой связи нет, видео пойдёт через зал.</small></details>
 <div hidden id="networkPrefs">
 <h3>Зал и трансляция</h3>
+<label class="setting"><span>Обратный отсчёт<small>Три секунды на подгрузку перед началом фильма.</small></span><input id="startCount" type="checkbox" role="switch" checked></label>
+<label class="setting"><span>Экономия трафика<small>Делить скорость отдачи между зрителями с учётом качества связи. Для файлов и трансляций.</small></span><input id="saveTraffic" type="checkbox" role="switch"></label>
+<label id="budgetRow" class="setting" hidden><span>Отдача, Мбит/с<small>Ориентир для всего зала. От 2 до 1000.</small></span><input id="uplink" type="number" min="2" max="1000" value="16" required disabled></label>
 <label class="setting"><span>Разрешить зрителям добавлять<small>Музыка и фильмы. Для файлов и прямых ссылок потребуется твоё подтверждение.</small></span><input id="guestAdds" type="checkbox" role="switch" checked></label>
 <label class="setting">Лимит гостей<input id="guestLimit" type="number" min="1" max="12" value="6" required></label>
 <small>От 1 до 12. Действует для новых подключений.</small>
@@ -676,7 +710,9 @@ button.songRow:hover{background:#ffffff0d}
 <button lang="en" id="chooseEN"><span aria-hidden="true">EN</span>English</button>
 </dialog>
 <script type="module">
-const $=id=>document.getElementById(id),v=$('v'),params=new URLSearchParams(location.hash.slice(1)),host=params.get('host'),id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+const $=id=>document.getElementById(id),screenVideo=$('v')
+let v=screenVideo
+const params=new URLSearchParams(location.hash.slice(1)),host=params.get('host'),id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 // Locale is private to this viewer. No request for credentials, room metadata
 // or media is made before the language choice.
 const translations={{ENGLISH}}
@@ -973,6 +1009,11 @@ function selectPref(tab){
 }
 for(const button of prefTabs)button.onclick=()=>selectPref(button)
 $('systemTab').hidden=!host
+$('uplink').oninvalid=()=>selectPref(prefTabs[1])
+$('saveTraffic').onchange=()=>{
+ if(!$('saveTraffic').checked&&!$('uplink').validity.valid)$('uplink').value=16
+ $('uplink').disabled=$('budgetRow').hidden=!$('saveTraffic').checked
+}
 $('guestLimit').oninvalid=()=>selectPref(prefTabs[1])
 $('appearance').onclick=()=>{
  $('saveStatus').textContent=''
@@ -1052,6 +1093,10 @@ async function refreshNetworks(){
  $('closeFunnel').checked=data.settings.funnel
  $('closeFx').checked=data.settings.fx!==false
  $('guestLimit').value=data.settings.limit
+ $('startCount').checked=data.settings.countdown!==false
+ $('saveTraffic').checked=!!data.settings.saver
+ $('uplink').value=data.settings.uploadMbps||16
+ $('saveTraffic').onchange()
  $('guestAdds').checked=data.settings.guestAdds!==false
  $('encoder').value=data.settings.encoder||'cpu'
  const pick=network||document.querySelector('[name=network]:checked')?.value||(data.networks.radmin?'radmin':data.networks.funnel?'funnel':data.networks.fx?'fx':'radmin')
@@ -1072,7 +1117,7 @@ if(host){
  if($('autoCheck').checked&&Date.now()-Number(localStorage.lastNoctraCheck||0)>86400000)setTimeout(checkUpdate,500)
  prefs.querySelector('form').addEventListener('submit',async e=>{
   e.preventDefault()
-  const q=new URLSearchParams({encoder:$('encoder').value,radmin:$('closeRadmin').checked,fx:$('closeFx').checked,funnel:$('closeFunnel').checked,guestAdds:$('guestAdds').checked,limit:$('guestLimit').value})
+  const q=new URLSearchParams({saver:$('saveTraffic').checked,uploadMbps:$('uplink').value||16,countdown:$('startCount').checked,encoder:$('encoder').value,radmin:$('closeRadmin').checked,fx:$('closeFx').checked,funnel:$('closeFunnel').checked,guestAdds:$('guestAdds').checked,limit:$('guestLimit').value})
   try{
    const r=await fetch(api('settings')+'&'+q,{method:'POST',headers})
    if(!r.ok)throw Error()
@@ -1215,14 +1260,18 @@ $('join').onsubmit=async e=>{
 
  }
  es=new EventSource(api('events')+(host?'&name='+encodeURIComponent(name):''))
- es.onopen=()=>{ $('status').textContent=ui('● В зале');if(host)post('hello');measure() }
- es.onerror=()=>{syncBackground(null);closePeers();warning(ui('Связь прервана · подключаемся…'));$('status').textContent=ui('Связь прервана');if(es.readyState===2)note(ui('Проверь ссылку. После перезапуска нужно новое приглашение.'))}
+ es.onopen=()=>{ $('status').textContent=ui('● В зале');if(host){post('hello');if(localStorage.noctraCrossfade==='1')changeFade(true)}measure() }
+ es.onerror=()=>{dropFade();syncBackground(null);closePeers();warning(ui('Связь прервана · подключаемся…'));$('status').textContent=ui('Связь прервана');if(es.readyState===2)note(ui('Проверь ссылку. После перезапуска нужно новое приглашение.'))}
  const on=(t,f)=>es.addEventListener(t,e=>f(JSON.parse(e.data)))
+ on('networkReport',hostReport)
+ on('testConnection',()=>runSpeed(true))
+ on('allowance',applyAllowance)
  on('guestAdds',enabled=>{guestAdds=enabled;if(!host&&!guestAdds)addMusic.close();radioUI()})
  on('requests',renderReviews)
  on('background',syncBackground)
  on('rtc',rtcMessage)
  on('mix',value=>{shuffled=value})
+ on('crossfade',receiveFade)
  on('showEnd',kind=>{
   const msg=kind==='radio'?ui('Диджей ушёл за чаем. Чат ещё в эфире!'):kind==='movie'?ui('Титры закончились. Теперь ваша очередь спорить о концовке!'):ui('Антракт! Самое время проверить, что в холодильнике.')
   warning(msg);endTipUntil=Date.now()+4500
@@ -1347,6 +1396,7 @@ $('bgPick').onclick=()=>setDefaultMusic('pick')
 $('bgCurrent').onclick=()=>setDefaultMusic('current')
 $('bgForget').onclick=()=>setDefaultMusic('clear')
 function goodbye(kind){
+ dropFade()
  sending?.abort();reviewPanel.close()
  if(host||sessionOver)return
  sessionOver=true
@@ -1385,6 +1435,11 @@ function viewerPreset(state){
  return max?Math.min(viewerChoice||max,max):viewerChoice
 }
 function showQuality(state){
+ if(lastReading?.tip&&$('netTip').textContent===lastReading.tip){
+  if(state.playing||state.mode==='live')$('netTip').hidden=true
+  else $('netTip').textContent=lastReading.tip=recommend(lastReading.rate,state)
+ }
+ if(!reportTimer&&!speedBusy)displaySpeed(state)
  const live=state.mode==='live',movie=state.mode==='file'&&state.duration>0
  const visible=!state.radio&&(live||movie||host&&state.mode==='empty')
  $('qualityBox').hidden=!visible
@@ -1399,9 +1454,9 @@ function showQuality(state){
   quality.title=host?ui('Качество видео для зрителей'):ui('Только для тебя. Авто подстраивается под скорость связи.')
   const base=ui('Авто')+(host&&(live||movie)?' · '+(max?max+ui(' Мбит/с'):ui('Оригинал')):'')
   quality.replaceChildren(new Option(base,'auto'))
-  const choices=host?menuRates:[1.5,...menuRates].filter(rate=>!max||rate&&rate<=max)
+  const choices=host?menuRates:[...adaptiveRates,0].filter(rate=>!max||rate&&rate<=max)
   for(const rate of choices){
-   const text=rate?rate+ui(' Мбит/с')+(live?'':' · '+(rate===1.5?'480p':rate===3?'720p':'1080p')):
+   const text=rate?rate+ui(' Мбит/с')+(live?'':' · '+(rate===.75?'360p':rate===1.5?'480p':rate===3?'720p':'1080p')):
     live?ui('Исходное разрешение'):ui('Оригинал')
    quality.add(new Option(text,rate))
   }
@@ -1419,18 +1474,140 @@ function chooseViewerRate(){
   const before=localRate||s.rate||0
   localRate=viewerPreset(s)
   if(before===(localRate||s.rate||0))return
-  forcedEncode=!!(s.sourceConvert||localRate||s.rate)
-  s.convert=forcedEncode||audioIndex!==s.defaultAudio
-  locked=false;$('unlock').hidden=true
-  closeFileStream()
-  useNative=false;lastPressure=0
-  refreshVideo()
+  reloadQuality()
  }
+}
+const speedResult=$('speedResult'),speedRun=$('speedRun')
+let speedBusy=false,autoTest=false,sampleTimer,reportTimer,lastReport,lastReading
+speedResult.textContent=host?ui('Ждём зрителей'):ui('Во время паузы проверим скорость до зала.')
+speedRun.disabled=!!host
+function recommend(rate,state=s){
+ const max=qualityCeiling(state)
+ const best=Math.min(rate,max||Infinity)
+ return ui('Рекомендуем · ')+(best<1.5?ui('Авто'):best+ui(' Мбит/с'))
+}
+function displaySpeed(state=s){
+ if(host&&lastReport){
+  const {guests,tested,rate}=lastReport
+  speedResult.textContent=!guests?ui('Ждём зрителей'):
+   ui('Проверено · ')+tested+'/'+guests+(rate?' · '+recommend(rate,state):'')
+ }else if(lastReading){
+  speedResult.textContent='≈ '+lastReading.mbps.toFixed(1)+ui(' Мбит/с')+' · '+recommend(lastReading.rate,state)
+ }
+}
+function hostReport(report){
+ if(!host||sessionOver)return
+ lastReport=report
+ clearTimeout(reportTimer);reportTimer=null
+ speedRun.disabled=!report.guests
+ displaySpeed()
+}
+function cooldownNotice(){
+ displaySpeed()
+ speedResult.textContent=(lastReport||lastReading?speedResult.textContent+' · ':'')+ui('Повтори через 20 секунд')
+}
+async function runSpeed(manual=false){
+ if(sessionOver||speedBusy||es?.readyState!==1)return
+ if(!manual&&(autoTest||s.playing||s.mode==='live'))return
+ speedBusy=true;autoTest=true;speedRun.disabled=true
+ speedResult.textContent=ui('Проверяем связь…')
+ try{
+  if(host){
+   const result=await fetch(api('retest'),{method:'POST',headers,signal:AbortSignal.timeout(4500)})
+   if(result.status===429){cooldownNotice();return}
+   if(!result.ok)throw Error()
+   speedResult.textContent=ui('Ждём результаты')
+   reportTimer=setTimeout(()=>hostReport(lastReport),12000)
+   return
+  }
+  for(let i=0;i<6;i++){
+   const begin=performance.now()
+   const r=await fetch(api('bandwidth'),{headers,signal:AbortSignal.timeout(8500),cache:'no-store',priority:'low'})
+   if(r.status===429){cooldownNotice();return}
+   if(r.status===409){
+    await new Promise(ok=>setTimeout(ok,350+i*190+Math.random()*800))
+    if(sessionOver||!manual&&(s.playing||s.mode==='live')){
+     autoTest=false;speedResult.textContent=ui('Во время паузы проверим скорость до зала.');return
+    }
+    continue
+   }
+   const token=r.headers.get('X-Sample')
+   if(!r.ok||!token)throw Error()
+   const data=await r.arrayBuffer(),elapsed=performance.now()-begin
+   const mbps=Math.min(10000,data.byteLength*.008/Math.max(1,elapsed-Math.min(ping||0,elapsed*.4)))
+   const check=await fetch(api('time')+'&sample='+encodeURIComponent(token)+'&mbps='+mbps.toFixed(3),
+    {cache:'no-store',signal:AbortSignal.timeout(4500)})
+   if(!check.ok)throw Error()
+   const rate=Number(await check.text())
+   if(!adaptiveRates.includes(rate))throw Error()
+   const suggestion=recommend(rate)
+   lastReading={mbps,rate,tip:suggestion}
+   displaySpeed()
+   if(!manual&&!s.playing&&s.mode!=='live'&&Date.now()>tipUntil)warning(suggestion)
+   return
+  }
+  throw Error()
+ }catch{
+  speedResult.textContent=ui('Не удалось измерить скорость')
+ }finally{
+  speedBusy=false
+  speedRun.disabled=!!host&&(!lastReport?.guests||!!reportTimer)
+ }
+}
+speedRun.onclick=()=>runSpeed(true)
+function applyAllowance({rev,rate}){
+ if(host||s.radio||s.rev!==rev||!['file','live'].includes(s.mode))return
+ const live=s.mode==='live',limit=live?liveLimit:localRate
+ const before=limit||qualityCeiling(s)
+ s[live?'liveRate':'rate']=rate
+ showQuality(s)
+ const preferred=viewerChoice!==null?viewerPreset(s):rate&&limit>=rate?0:limit
+ if(live){
+  liveLimit=preferred
+  if(before!==(preferred||rate))reconnectLive(false)
+  return
+ }
+ localRate=preferred
+ if(before!==(preferred||rate))reloadQuality()
+}
+function reloadQuality(){
+ forcedEncode=!!(s.sourceConvert||localRate||s.rate)
+ s.convert=forcedEncode||audioIndex!==s.defaultAudio
+ locked=false;$('unlock').hidden=true
+ closeFileStream()
+ useNative=false;lastPressure=0
+ refreshVideo()
+}
+let badgeTimer
+function syncStartBadge(){
+ clearTimeout(badgeTimer)
+ const badge=$('startBadge')
+ const left=s.playing&&s.countdown&&!s.radio?s.at-Date.now()-offset:0
+ badge.hidden=left<=0
+ $('stage').classList.toggle('counting',left>0)
+ if(left<=0){badge.textContent='';return}
+ badge.style.setProperty('--remaining',Math.min(1,left/3000)+'turn')
+ const digit=String(Math.min(3,Math.ceil(left/1000)))
+ if(badge.textContent!==digit){
+  badge.textContent=digit
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   badge.animate([{scale:'1.1',opacity:.45},{scale:'1',opacity:1}],{duration:190,easing:'ease-out'})
+ }
+ badgeTimer=setTimeout(syncStartBadge,Math.min(100,left+1))
 }
 let liveMeter,nativeSample,congested=0,lastPressure=0,badUntil=0,localRate=0,lastRecovery=0,progressAt=0,lastPosition=-1,retries=0,holdSince=0
 let lastJump=0,lastSmooth=0,loadStarted=0,liveLimit=0,healthyAt=0,waitingSince=0
+let reserveTracker=bufferMonitor(),bufferCache
 function buffers(){
- return bufferPolicy(probes,s.mode==='live',missedSample||probeFailures,congested>=2)
+ const live=s.mode==='live',missed=!!(missedSample||probeFailures),busy=congested>=2
+ const extra=reserveTracker.extra,rate=localRate||s.rate||s.bitrate||0,last=probes.at(-1)
+ // Network and playback feedback come at most a few times per second. Do
+ // not sort RTT samples again for every 32 KiB fragment or timing tick.
+ if(!bufferCache||bufferCache.last!==last||bufferCache.live!==live||bufferCache.rate!==rate||
+    bufferCache.missed!==missed||bufferCache.busy!==busy||bufferCache.extra!==extra){
+  bufferCache={last,live,rate,missed,busy,extra,policy:bufferPolicy(probes,live,missed,busy,extra,rate)}
+ }
+ return bufferCache.policy
 }
 const targetTime=()=>s.t+(s.playing?Math.max(0,Date.now()+offset-s.at)/1000:0)
 function warning(msg){
@@ -1467,7 +1644,7 @@ async function measure(){
    if(host||s.mode!=='file'||!b.length)return ''
    return '&rev='+s.rev+'&lo='+(base+b.start(b.length-1)).toFixed(2)+'&hi='+(base+b.end(b.length-1)).toFixed(2)
   }
-  const a=Date.now(),r=await fetch(api('time')+windowInfo()+(probes.length?'&rtt='+Math.min(30000,Math.max(0,ping))+'&missed='+Number(missedSample||probeFailures>0):''),{signal:AbortSignal.timeout(3200),cache:'no-store',priority:'high'})
+  const a=Date.now(),r=await fetch(api('time')+windowInfo()+(host?'':'&quality='+(viewerChoice||0))+(probes.length?'&rtt='+Math.min(30000,Math.max(0,ping))+'&missed='+Number(missedSample||probeFailures>0):''),{signal:AbortSignal.timeout(3200),cache:'no-store',priority:'high'})
   if(!r.ok)throw Error()
   const t=Number(await r.text()),b=Date.now()
   if(sessionOver)return
@@ -1518,7 +1695,7 @@ function refreshVideo(reduce=false,mbps=0){
  }
  progressAt=lastRecovery=loadStarted=now;healthyAt=0
  const pos=Math.min(s.duration||Infinity,targetTime())
- if(s.convert)seekStream(Math.min(s.duration-.1,pos+(s.playing&&!host?recoveryLead(ping,mbps,localRate||s.rate,buffers().target,reduce):0)))
+ if(s.convert)seekStream(Math.min(s.duration-.1,pos+(s.playing&&!host&&Date.now()+offset>=s.at?recoveryLead(ping,mbps,localRate||s.rate,buffers().target,reduce):0)))
  else{
   closeFileStream();base=0;v.src=s.mode==='file'?api('video')+'&rev='+s.rev+'&audio='+audioIndex:s.src
   v.load()
@@ -1542,7 +1719,7 @@ function starved(now){
  const rate=localRate||s.rate||s.bitrate
  const mbps=movieSpeed(now)
  if(rate<=adaptiveRates[0]||!rate||now-loadStarted<1500||now-lastRecovery<4200)return false
- if(!(mbps>0)||mbps>=rate*.88)return false
+ if(!(mbps>0)||mbps>=rate*.88||reserveTracker.growing)return false
  const ahead=bufferedAt(v.currentTime)
  // Only switch if we are actually running out of playable frames. In
  // particular do not interrupt a low-complexity scene with a growing buffer.
@@ -1553,6 +1730,15 @@ function starved(now){
 function recover(){
  if(locked||s.mode==='empty'||!s.mode||s.mode==='live'&&s.src===id)return loading(false)
  const now=Date.now(),active=s.playing||s.mode==='live'
+ // Scheduled starts intentionally hold a paused decoder while data is
+ // already arriving. Do not retry, downgrade or discard that request.
+ if(s.mode!=='live'&&s.playing&&now+offset<s.at){
+  progressAt=now;lastPosition=v.currentTime;reserveTracker.idle()
+  return loading(false)
+ }
+ if(!host&&!s.radio&&active&&!v.paused&&!v.seeking&&!v.ended&&v.readyState>=1){
+  reserveTracker.sample(now,v.currentTime,bufferedAt(v.currentTime),fileStream?.holding)
+ }else reserveTracker.idle()
  if(starved(now))return
  const advancing=v.currentTime>lastPosition+.015&&!v.seeking&&!v.paused
  if(advancing){if(retries)note('');progressAt=now;retries=0;holdSince=0;$('retryStream').hidden=true}
@@ -1591,6 +1777,7 @@ function reconnectLive(reduce){
  abort=new AbortController();watch(abort.signal)
 }
 function resetRecovery(){
+ reserveTracker=bufferMonitor();lastSmooth=0
  lastUpgrade=0;upgradeWait=120000
  nativeSample=null;liveMeter=null
  progressAt=loadStarted=Date.now()
@@ -2203,6 +2390,108 @@ function songParts(track){
  const [first,...rest]=raw.split(/\s+[-–—]\s+/)
  return rest.length?[rest.join(' — '),first]:[raw||track.title,track.mode==='youtube'?'YouTube':track.mode==='file'?ui('Файл с ПК'):ui('По ссылке')]
 }
+// Crossfade. Only the server can authorize the next source. Keep a second
+// audio element warm, then promote it without seeking or fetching it again.
+const fadeCheck=$('musicFade')
+$('musicFadeSetting').hidden=!host
+let fadeSlot=null,fadeClock,fadeOn=false
+function masterLevel(){return Number($('vol').value)}
+async function changeFade(enabled){
+ if(!host)return
+ fadeCheck.disabled=true
+ try{
+  await post('crossfade',{enabled,repeat:repeatList})
+  localStorage.noctraCrossfade=enabled?'1':'0'
+ }catch{
+  fadeCheck.checked=fadeOn
+  note(ui('Не удалось изменить плавный переход. Повтори попытку.'))
+ }finally{fadeCheck.disabled=false}
+}
+fadeCheck.onchange=()=>changeFade(fadeCheck.checked)
+function dropFade(){
+ const slot=fadeSlot
+ if(!slot)return
+ fadeSlot=null
+ clearInterval(fadeClock)
+ slot.audio.pause()
+ slot.audio.removeAttribute('src')
+ slot.audio.load()
+ v.volume=masterLevel()
+}
+function receiveFade({enabled,pair}){
+ fadeOn=fadeCheck.checked=enabled
+ if(fadeSlot&&pair?.id===fadeSlot.id)return
+ dropFade()
+ if(!enabled||!pair||pair.rev!==s.rev||!s.radio||s.mode!=='file'||sessionOver)return
+ const audio=new Audio()
+ audio.volume=0
+ if(audio.volume!==0)return // No independent volume on this device.
+ const slot=fadeSlot={...pair,audio}
+ audio.preload='auto'
+ audio.onerror=()=>{
+  if(fadeSlot===slot)dropFade()
+  else if(v===audio)note(ui('Не получилось воспроизвести трек. Проверь файл или выбери следующий.'))
+ }
+ audio.onloadedmetadata=()=>{if(v===audio)tick(true)}
+ audio.oncanplay=()=>{if(v===audio&&audio.paused)tick()}
+ audio.onplaying=()=>{if(v===audio)loading(false)}
+ audio.onwaiting=()=>{if(v===audio&&s.playing)loading(true)}
+ audio.src=api('video')+'&rev='+s.rev+'&fade='+pair.id
+ fadeClock=setInterval(mixAudio,40)
+}
+function mixAudio(){
+ const slot=fadeSlot
+ if(!slot)return
+ const {audio,seconds}=slot
+ const gain=masterLevel()
+ // The old track keeps its full level until the new one can actually play.
+ const t=targetTime()-s.duration+seconds
+ if(!s.playing||t<0||locked||v.seeking||(!v.ended&&v.paused)){
+  if(!audio.paused)audio.pause()
+  audio.volume=0
+  v.volume=gain
+  return
+ }
+ if(audio.readyState<2||audio.seeking||t>=audio.duration){
+  audio.volume=0
+  v.volume=gain
+  return
+ }
+ if(Math.abs(audio.currentTime-t)>.35){
+  audio.volume=0
+  v.volume=gain
+  audio.currentTime=Math.max(0,t)
+  return
+ }
+ if(audio.paused){
+  if(!slot.starting){
+   slot.starting=true
+   audio.play().catch(e=>{if(fadeSlot===slot&&e.name!=='AbortError')dropFade()}).finally(()=>{slot.starting=false})
+  }
+  return
+ }
+ const angle=limit(t/seconds)*Math.PI/2
+ v.volume=gain*Math.cos(angle)
+ audio.volume=gain*Math.sin(angle)
+ slot.started=true
+}
+function carryFade(){
+ if(fadeSlot?.started&&!fadeSlot.audio.paused&&fadeSlot.audio.readyState>=2&&!fadeSlot.audio.seeking)return fadeSlot.id
+}
+function switchDeck(){
+ const slot=fadeSlot
+ const promote=!!slot&&s.radio&&s.mode==='file'&&s.fadeId===slot.id&&s.trackId===slot.uid&&!slot.audio.error
+ if(promote){
+  clearInterval(fadeClock)
+  fadeSlot=null
+  v=slot.audio
+ }else{
+  dropFade()
+  v=screenVideo
+ }
+ v.volume=masterLevel()
+ return promote
+}
 function radioUI(){
  const active=!!s.radio,deck=active&&s.mode!=='live'
  document.body.classList.toggle('radio',active)
@@ -2329,6 +2618,7 @@ $('radioPlaylist').onclick=()=>$('queueButton').click()
 $('shuffle').onclick=$('mixShuffle').onclick=()=>post('shuffle',{rev:s.rev}).catch(e=>note(e.message))
 $('repeat').onclick=()=>{
  repeatList=!repeatList;localStorage.noctraRepeat=repeatList?'1':'0'
+ if(fadeOn)changeFade(true)
  $('repeat').setAttribute('aria-pressed',String(repeatList))
 }
 $('musicStop').onclick=()=>{listPanel.close();$('stop').click()}
@@ -2399,7 +2689,7 @@ async function nextItem(uid,ended=false){
  if(!host||advancing)return
  if(s.radio&&!uid&&(!ended||repeatList)&&items.length&&s.trackId===items.at(-1).uid)uid=items[0].uid
  advancing=true
- try{await post('next',{uid,ended,rev:s.rev});if(listPanel.open&&!ended)listPanel.close()}
+ try{await post('next',{uid,ended,rev:s.rev,fade:ended&&s.radio?carryFade():undefined});if(listPanel.open&&!ended)listPanel.close()}
  catch(e){note(e.message);$('queueError').textContent=e.message}
  finally{advancing=false}
 }
@@ -2508,10 +2798,11 @@ function volume(n){
  $('musicMute').title=v.volume?ui('Выключить звук'):ui('Включить звук')
  $('mute').classList.toggle('silent',!v.volume)
  $('vol').style.setProperty('--fill',v.volume*100+'%')
+ if(fadeSlot)mixAudio()
 }
 let prevVolume=1
 $('vol').oninput=()=>volume(+$('vol').value)
-$('mute').onclick=()=>{if(v.volume){prevVolume=v.volume;volume(0)}else volume(prevVolume)}
+$('mute').onclick=()=>{if(masterLevel()){prevVolume=masterLevel();volume(0)}else volume(prevVolume)}
 function skip(n){if(!$('play').hidden&&Number.isFinite(total()))control(Math.max(0,Math.min(total(),elapsed()+n)),s.playing,true)}
 $('back').onclick=()=>skip(-10)
 $('ahead').onclick=()=>skip(10)
@@ -2524,7 +2815,7 @@ document.onkeydown=e=>{
  if(e.key==='Escape'&&isFull()&&!document.querySelector('dialog[open]')){e.preventDefault();document.exitFullscreen().catch(()=>{});return}
  if(e.target.matches('input:not([type=range]),select,textarea')||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]'))return
  if(e.target.matches('input[type=range]')&&e.key.startsWith('Arrow'))return
- const action={KeyF:()=>$('full').click(),KeyM:()=>$('mute').click(),KeyC:()=>isFull()?$('float').click():$('toggle').click(),ArrowLeft:()=>skip(-10),ArrowRight:()=>skip(10),ArrowUp:()=>volume(v.volume+.05),ArrowDown:()=>volume(v.volume-.05),Space:()=>{if(!$('play').hidden)$('play').click()}}[e.code]
+ const action={KeyF:()=>$('full').click(),KeyM:()=>$('mute').click(),KeyC:()=>isFull()?$('float').click():$('toggle').click(),ArrowLeft:()=>skip(-10),ArrowRight:()=>skip(10),ArrowUp:()=>volume(masterLevel()+.05),ArrowDown:()=>volume(masterLevel()-.05),Space:()=>{if(!$('play').hidden)$('play').click()}}[e.code]
  if(action){e.preventDefault();action();wake()}
 }
 
@@ -2670,12 +2961,14 @@ function attachFragments(url,type){
    for(;;){
     if(signal.aborted)return
     const policy=buffers()
-    if(bufferedAt(v.currentTime)>(v.paused?policy.paused:policy.ahead)){
-     // Local flow control is not a slow connection. Restart the throughput
-     // sample once the application resumes reading from the network.
-     job.meter=streamMeter()
+    const cap=s.playing?policy.ahead:policy.paused
+    if(bufferedAt(v.currentTime)>cap-(job.holding ? .65:0)){
+     // Backpressure is not network starvation. A small refill margin
+     // avoids pausing the reader after every single fragment.
+     if(!job.holding){job.holding=true;job.meter=streamMeter()}
      await new Promise(r=>setTimeout(r,200));continue
     }
+    job.holding=false
     const chunk=await reader.read().catch(()=>null)
     if(signal.aborted)return
     if(!chunk)return fallback(true)
@@ -2687,8 +2980,8 @@ function attachFragments(url,type){
     }
     job.received=Date.now()
     job.meter.receive(value.byteLength,performance.now())
-    if(v.currentTime>30&&sb.buffered.length&&sb.buffered.start(0)<v.currentTime-28)
-     await update(()=>sb.remove(0,v.currentTime-18))
+    if(v.currentTime>policy.history+6&&sb.buffered.length&&sb.buffered.start(0)<v.currentTime-policy.history-6)
+     await update(()=>sb.remove(0,v.currentTime-policy.history))
     if(signal.aborted)return
     await update(()=>sb.appendBuffer(value))
    }
@@ -2717,6 +3010,93 @@ function seekStream(t){
 }
 function control(t=elapsed(),playing=!s.playing,seek=false){return post('sync',{rev:s.rev,t,playing,seek})}
 $('play').onclick=()=>control(v.ended?0:elapsed())
+// The tooltip never seeks the playing video. External links, media without
+// a known duration on the server, or busy encoders keep the timestamp only.
+function installSeekPreview(){
+ const range=$('seek'),tip=$('seekPreview'),canvas=$('seekFrame'),label=$('seekTime')
+ const frames=new Map()
+ let target='',movie='',timer,request,nextAt=0
+ function cancel(){
+  clearTimeout(timer)
+  request?.abort()
+  request=null
+ }
+ function hide(){
+  cancel()
+  target=''
+  tip.hidden=canvas.hidden=true
+ }
+ function reset(){
+  hide()
+  for(const image of frames.values())image.close()
+  frames.clear()
+  movie=''
+ }
+ function draw(image){
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+  canvas.hidden=false
+ }
+ async function load(key,second,attempt=0){
+  if(target!==key||movie!==s.movieKey||tip.hidden)return
+  const job=request=new AbortController()
+  nextAt=performance.now()+280
+  const abort=setTimeout(()=>job.abort(),4200)
+  try{
+   const url=api('thumbnail')+'&movie='+encodeURIComponent(movie)+'&t='+second
+   const response=await fetch(url,{signal:job.signal,priority:'low',redirect:'error'})
+   if(job.signal.aborted||target!==key)return
+   if(response.status===429&&attempt<2){
+    timer=setTimeout(()=>load(key,second,attempt+1),350*(attempt+1))
+    return
+   }
+   if(!response.ok||response.headers.get('content-type')!=='image/jpeg')return
+   const image=await createImageBitmap(await response.blob())
+   if(job.signal.aborted||movie!==s.movieKey||target!==key){image.close();return}
+   if(frames.size>=20){
+    const first=frames.keys().next().value
+    frames.get(first).close();frames.delete(first)
+   }
+   frames.set(key,image)
+   draw(image)
+  }catch{} // A preview failure must never disturb playback.
+  finally{clearTimeout(abort);if(request===job)request=null}
+ }
+ function show(event){
+  const duration=total()
+  if(range.hidden||s.radio||!Number.isFinite(duration)||duration<=0)return hide()
+  const box=range.getBoundingClientRect()
+  if(!box.width)return hide()
+  // The range thumb is 13 CSS pixels wide, with its centre inset at each end.
+  const fraction=limit(event.type==='input'?range.valueAsNumber/duration:(event.clientX-box.left-6.5)/Math.max(1,box.width-13))
+  const time=fraction*duration
+  const clip=s.mode==='file'&&s.duration>0?s.movieKey:''
+  if(movie!==clip){reset();movie=clip}
+  tip.hidden=false
+  const top=Math.min(box.top,$('bar').getBoundingClientRect().top)
+  tip.style.setProperty('--start',box.left+'px')
+  tip.style.setProperty('--end',box.right+'px')
+  tip.style.setProperty('--at',box.left+6.5+fraction*(box.width-13)+'px')
+  tip.style.bottom=Math.max(6,innerHeight-(top<125?box.top:top)+6)+'px'
+  label.textContent=fmt(time)
+  if(!movie||typeof createImageBitmap!=='function')return
+  const second=Math.max(0,Math.floor(Math.min(time,s.duration-.15)))
+  const key=movie+'-'+second
+  if(target===key)return
+  cancel()
+  target=key
+  if(frames.has(key))return draw(frames.get(key))
+  canvas.hidden=true
+  timer=setTimeout(()=>load(key,second),Math.max(105,nextAt-performance.now()))
+ }
+ for(const event of ['pointerenter','pointermove','pointerdown','input'])range.addEventListener(event,show)
+ for(const event of ['pointerleave','pointercancel','blur','change'])range.addEventListener(event,hide)
+ range.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')hide()})
+ for(const event of ['resize','scroll','blur'])window.addEventListener(event,hide,{passive:true})
+ document.addEventListener('fullscreenchange',hide)
+ document.addEventListener('visibilitychange',hide)
+ v.addEventListener('emptied',reset)
+}
+installSeekPreview()
 function seekFill(){
  const seek=$('seek')
  seek.style.setProperty('--fill',(seek.max>0?limit(seek.value/seek.max)*100:0).toFixed(2)+'%')
@@ -2725,13 +3105,16 @@ $('seek').oninput=()=>{drag=true;seekFill();$('clock').textContent=fmt(+$('seek'
 $('seek').onchange=()=>{drag=false;control(+$('seek').value,s.playing,true)}
 let starting=false
 async function start(){
- if(locked||!v.paused||starting)return
+ if(locked||!v.paused||starting||s.countdown&&s.at>Date.now()+offset)return
  starting=true;const rev=s.rev
  try{await v.play()}catch(e){if(e.name==='NotAllowedError'&&rev===s.rev){locked=true;$('unlock').hidden=false}}finally{starting=false}
 }
 $('unlock').onclick=()=>{locked=false;$('unlock').hidden=true;start()}
 function apply(next){
  if(Number.isFinite(next.serverNow)&&!probes.length)offset=next.serverNow-Date.now()
+ // An EventSource reconnect can miss a per-viewer limit without changing the title.
+ if(!host&&s.rev===next.rev&&qualityCeiling(next)!==qualityCeiling(s))
+  applyAllowance({rev:next.rev,rate:qualityCeiling(next)})
  if(next.mode!==s.mode||next.movieKey!==s.movieKey||next.src!==s.src)resetTracks(next)
  if(next.rev!==s.rev)localRate=next.mode==='file'?viewerPreset(next):0
  next.sourceConvert=next.convert
@@ -2739,12 +3122,20 @@ function apply(next){
  next.convert=forcedEncode||(next.mode==='file'&&audioIndex!==next.defaultAudio)
  showQuality(next)
  const changingMode=!!next.radio!==!!s.radio
+ if(changingMode&&!next.radio&&next.mode!=='empty'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  screenVideo.animate([{opacity:.25},{opacity:1}],{duration:240,easing:'ease-out'})
  if(changingMode&&host){
   if(tvItem)savedTV.set(!!s.radio,s.tv&&!s.radio?{...tvItem,uid:undefined}:tvItem)
   else savedTV.delete(!!s.radio)
  }
  const changed=next.rev!==s.rev,trackChanged=next.trackId!==s.trackId,playChanged=next.playing!==s.playing;s=next
+ syncStartBadge()
+ if(!host&&!autoTest&&!sessionOver){
+  clearTimeout(sampleTimer)
+  if(!s.playing&&s.mode!=='live')sampleTimer=setTimeout(()=>runSpeed(),600+Math.random()*750)
+ }
  if(changed||playChanged)wake()
+ if(!changed&&fadeSlot&&!s.playing)mixAudio()
  syncBackground(next.background||null)
  if(changingMode||changed&&s.reset){
   if(changingMode){items=[];shuffled=false}
@@ -2783,12 +3174,13 @@ function apply(next){
   abort?.abort();liveGen=0;stamp=0
   if(stream&&(s.mode!=='live'||s.src!==id))endCapture()
   v.pause();v.srcObject=null;v.removeAttribute('src');v.load();v.muted=false;v.playbackRate=1
+  const promoted=switchDeck()
   if(localURL){URL.revokeObjectURL(localURL);localURL=null}
   $('empty').hidden=s.radio||s.mode!=='empty';$('stop').hidden=s.mode==='empty'
   $('title').textContent=(s.mode==='live'?ui(s.title):s.title)||(s.radio?ui('Музыка'):ui('Кинозал'))
 
   if(s.convert)seekStream(s.t+(s.playing?Math.max(0,Date.now()+offset-s.at)/1000:0))
-  else if(movie)v.src=s.mode==='file'?api('video')+'&rev='+s.rev:s.src
+  else if(movie&&!promoted)v.src=s.mode==='file'?api('video')+'&rev='+s.rev:s.src
   if(s.mode==='live'){
    if(s.src===id&&stream){v.muted=true;v.srcObject=stream;start();if(!stream.getAudioTracks().length)note(ui('Браузер не передал звук. Попробуй показ вкладки со звуком в Chrome или Edge.'));$('info').textContent=ui('Эфир · Управляй фильмом в исходной вкладке. Здесь предпросмотр без звука.')}
    else{abort=new AbortController();watch(abort.signal)}
@@ -2799,9 +3191,20 @@ function apply(next){
  holdSince=0
  tick(true)
  const delay=s.at-Date.now()-offset
- if(s.playing&&delay>0&&delay<3000)startTimer=setTimeout(()=>tick(),delay+2)
+ if(s.playing&&delay>0&&delay<5000)startTimer=setTimeout(()=>tick(),delay+2)
 }
 const fmt=t=>new Date(Math.max(0,t)*1000).toISOString().slice(11,19)
+const firefoxPlayback=/Firefox\//.test(navigator.userAgent)
+function smoothPlayback(now,speed){
+ if(host||s.radio)return
+ const target=v.paused||v.seeking||v.readyState<3?1:speed
+ if(v.playbackRate===target)return
+ // Drop any correction immediately on seek or a depleted buffer. Otherwise
+ // leave time for the previous rate change to affect the room offset.
+ if(target!==1&&now-lastSmooth<(firefoxPlayback?1500:700))return
+ v.playbackRate=target
+ lastSmooth=now
+}
 function tick(force=false){
  const now=Date.now()
  if(s.mode==='live'){
@@ -2814,9 +3217,12 @@ function tick(force=false){
     lastRecovery=now;reconnectLive(true);return
    }
    const landing=Math.min(end-Math.max(.55,goal*.72),age-goal)
-   if(behind>goal+.65&&!v.seeking&&landing>v.currentTime+.35&&now-lastJump>2200){
+   const plan=playbackPlan({delta:behind-goal,ahead:lag,remaining:Infinity,goal,playing:true,
+    host,radio:s.radio,firefox:firefoxPlayback,pitch:v.preservesPitch,rate:v.playbackRate,draining:reserveTracker.draining})
+   if(behind>goal+.65&&(plan.jump||v.paused||s.radio)&&!v.seeking&&landing>v.currentTime+.35&&now-lastJump>2200){
     lastJump=now;v.currentTime=landing
    }
+   smoothPlayback(now,plan.speed)
    if(v.readyState>=2&&age>=goal&&(lag>=Math.min(goal*.65,1.8)||age>goal+1))start()
    $('info').textContent=ui('Эфир · ')+((liveLimit||s.liveRate)?(liveLimit||s.liveRate)+ui(' Мбит/с'):ui('Исходное разрешение'))+ui(' · Задержка ≈ ')+Math.max(0,behind).toFixed(1)+ui(' с · Буфер ')+Math.max(0,lag).toFixed(1)+ui(' с')
   }
@@ -2849,7 +3255,8 @@ function tick(force=false){
  }
  const cold=fileStream&&runNow&&now-lastLoad<4300&&lastJump<lastLoad
  const plan=playbackPlan({delta:diff,ahead,remaining:total()-target,goal,playing:s.playing,force,cold,
-  host,radio:s.radio,firefox:/Firefox\//.test(navigator.userAgent),rate:v.playbackRate})
+  host,radio:s.radio,firefox:firefoxPlayback,pitch:v.preservesPitch,rate:v.playbackRate,draining:reserveTracker.draining})
+ smoothPlayback(now,runNow?plan.speed:1)
  if(!v.seeking&&plan.jump&&(force||now-lastJump>2600)){
   if(!s.convert&&(force||plan.canLand||drift>2.5)){
    v.currentTime=target;lastJump=now
@@ -2858,11 +3265,6 @@ function tick(force=false){
   }else if(s.convert&&retries<4&&drift>1.8&&runNow&&now-lastLoad>7200&&(diff<0||ahead<diff+.3)){
    seekStream(target+Math.min(3,drift*.7));return
   }
- }
- if(!host&&!s.radio&&now-lastSmooth>700){
-  const speed=runNow&&!plan.jump?plan.speed:1
-  if(v.playbackRate!==speed)v.playbackRate=speed
-  lastSmooth=now
  }
  if(runNow&&target<total()&&v.paused&&!locked&&!v.seeking){
   if(!holdSince)holdSince=now
@@ -2873,6 +3275,7 @@ function tick(force=false){
   if(fileStream&&diff>.25&&ahead>diff+goal&&now-lastJump>400&&seekCached(target))return
   if((!s.convert||diff>-.1)&&v.readyState>=2&&(ahead>=goal||total()-target<goal||now-holdSince>1100&&(ahead>.45||!fileStream)))start()
  }
+ if(fadeSlot)mixAudio()
  if((v.ended||target>=total())&&s.playing&&host)finished()
  $('seek').max=total();if(!drag){$('seek').value=elapsed();seekFill()}
  if(s.radio)deckClock(elapsed(),total())

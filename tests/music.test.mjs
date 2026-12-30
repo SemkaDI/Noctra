@@ -56,3 +56,9 @@ test('Music links accept supported sources and reject pages with fake suffixes',
   assert.throws(()=>audioLink({mode:'url',src}))
  }
 })
+
+test('Parking a film during a countdown keeps its position and allows a new start',()=>{
+ const film={mode:'file',duration:90,t:12,playing:true,countdown:true,started:true,at:4000}
+ assert.deepEqual(parkedState(film,3400),{...film,playing:false,started:false,countdown:false})
+ assert.deepEqual(parkedState(film,4500),{...film,t:12.5,playing:false,countdown:false})
+})
