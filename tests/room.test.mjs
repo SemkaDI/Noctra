@@ -255,6 +255,8 @@ test('The room shares one countdown, cancels on pause and honours opt-out', {tim
   await read('queue')
   assert.equal((await fetch(base+'bandwidth'+query,{headers})).status,403)
   await post('retest',{},409)
+  await post('hello',{})
+  await post('optimize-radmin',{enabled:true},403)
   assert.equal((await fetch(base+'settings'+query+'&limit=3&uploadMbps=1',{method:'POST',headers})).status,400)
   await post('url',{src:'https://example.invalid/first.mp4'})
   const {rev}=await read('state')

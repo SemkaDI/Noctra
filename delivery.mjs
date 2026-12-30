@@ -25,11 +25,22 @@ export function suggestedRate(mbps){
 // Max-min sharing. A viewer with a slow route leaves more bandwidth for
 // everyone else. A low manual selection also frees its unused share without
 // locking the selector at that value. Each open playback tab consumes traffic.
-export function splitUpload(peers,media,options){
+export function splitUpload(peers,media,options,optimize=false){
  const live=media.mode==='live',ceiling=(live?media.liveRate:media.rate)||0
  const base=peers.map(()=>ceiling)
- if(!options.saver||!peers.length||media.radio||!live&&!(media.mode==='file'&&media.duration>0))return base
+ if(!(options.saver||optimize)||!peers.length||media.radio||!live&&!(media.mode==='file'&&media.duration>0))return base
  const original=!live&&!ceiling&&!media.convert&&media.bitrate>0
+ // Per-route estimates do not measure total upload capacity. Only divide
+ // a shared budget when the host has explicitly set one in Data saver.
+ if(!options.saver)return peers.map(peer=>{
+  const rated=suggestedRate(peer.mbps)
+  if(!rated)return ceiling
+  if(ceiling)return Math.min(ceiling,rated)
+  // Leave native playback alone if the original already fits, including
+  // high quality originals above the largest selectable encoding preset.
+  if(original&&media.bitrate<=Math.max(rated,peer.mbps*.74-.16))return 0
+  return rated
+ })
  const targets=peers.map(p=>Math.min(
   ceiling||Infinity,original?media.bitrate:Infinity,suggestedRate(p.mbps)||Infinity
  ))
@@ -49,6 +60,13 @@ export function splitUpload(peers,media,options){
   if(original&&media.bitrate<=cap)return 0
   return adaptiveRates.filter(rate=>rate<=cap).at(-1)||adaptiveRates[0]
  })
+}
+
+// A shorter burst on a low-capacity route leaves gaps for chat and timing
+// packets. Keep the same bytes/second and don't split fast streams too far.
+export function pacingBlock(bytesPerSecond,optimize){
+ const seconds=optimize ? .016 : .035
+ return Math.max(optimize?2048:4096,Math.min(32768,Math.floor(bytesPerSecond*seconds)))
 }
 
 // Only identical, simultaneous requests share an encoder. Every HTTP response

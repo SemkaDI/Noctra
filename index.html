@@ -37,6 +37,16 @@ dialog{max-height:92dvh;overflow-y:auto}
 #net .row{flex-wrap:wrap}
 
 #preferences #uplink{width:88px}
+#radminPane{padding:12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--accent) 4%,transparent);margin:2px 0 10px}
+#preferences #radminOptimize{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+ border:1px solid transparent;border-radius:10px;padding:8px 10px;white-space:normal;
+ color:#0d151c;background:var(--accent);line-height:1.35}
+#radminOptimize svg{flex:none}
+#preferences #radminOptimize[aria-pressed=true]{color:var(--accent);background:var(--night);border-color:var(--line)}
+#preferences #radminOptimize:hover{filter:brightness(1.09)}
+#preferences #radminDescription{margin-top:9px}
+#preferences #radminStatus:not(:empty){margin-top:7px;color:var(--accent);font-weight:600}
+#preferences #radminPane[hidden]{display:none}
 #routeCheck button{flex:none}
 #preferences #routeCheck{cursor:default}
 #startBadge{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:10;
@@ -632,6 +642,14 @@ button.songRow:hover{background:#ffffff0d}
 <div id="prefMedia" class="prefPage" hidden>
 <h3>Подключение</h3>
 <div class="setting" id="routeCheck"><span>Связь с залом<small id="speedResult" role="status"></small></span><button type="button" id="speedRun">Проверить</button></div>
+<div id="radminPane" hidden>
+<button type="button" id="radminOptimize" aria-pressed="false" aria-describedby="radminDescription radminStatus">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0M12 14l4-5M6 13h1m5-7v1m5 6h1"/><circle cx="12" cy="15" r="1.5"/></svg>
+<span id="radminLabel">Оптимизировать Radmin VPN</span>
+</button>
+<small id="radminDescription">Noctra подберёт качество каждому зрителю, сгладит отправку видео и увеличит буфер. Действует до закрытия зала. Настройки Windows и VPN не изменятся.</small>
+<small id="radminStatus" role="status"></small>
+</div>
 <label class="setting"><span>Прямое видео · WebRTC<small>Включите с обеих сторон. Участники могут видеть сетевые адреса друг друга.</small></span><input id="directMode" type="checkbox" role="switch"></label>
 <details id="rtcMore"><summary>Дополнительно · STUN</summary>
 <label>Сервер STUN<input id="stun" type="text" maxlength="160" placeholder="stun:сервер:порт" autocomplete="off"></label>
@@ -1263,6 +1281,7 @@ $('join').onsubmit=async e=>{
  es.onopen=()=>{ $('status').textContent=ui('● В зале');if(host){post('hello');if(localStorage.noctraCrossfade==='1')changeFade(true)}measure() }
  es.onerror=()=>{dropFade();syncBackground(null);closePeers();warning(ui('Связь прервана · подключаемся…'));$('status').textContent=ui('Связь прервана');if(es.readyState===2)note(ui('Проверь ссылку. После перезапуска нужно новое приглашение.'))}
  const on=(t,f)=>es.addEventListener(t,e=>f(JSON.parse(e.data)))
+ on('radminMode',setRadminMode)
  on('networkReport',hostReport)
  on('testConnection',()=>runSpeed(true))
  on('allowance',applyAllowance)
@@ -1481,6 +1500,52 @@ const speedResult=$('speedResult'),speedRun=$('speedRun')
 let speedBusy=false,autoTest=false,sampleTimer,reportTimer,lastReport,lastReading
 speedResult.textContent=host?ui('Ждём зрителей'):ui('Во время паузы проверим скорость до зала.')
 speedRun.disabled=!!host
+const radminButton=$('radminOptimize'),radminStatus=$('radminStatus')
+let optimizeRadmin=false,profileTest=false
+function renderRadmin(){
+ if(!host||network!=='radmin')return
+ $('radminPane').hidden=false
+ radminButton.setAttribute('aria-pressed',String(optimizeRadmin))
+ $('radminLabel').textContent=optimizeRadmin?ui('Отключить оптимизацию'):ui('Оптимизировать Radmin VPN')
+ const {guests=0,tested=0,limited=[]}=lastReport||{}
+ const running=s.playing||s.mode==='live'
+ let status=''
+ if(optimizeRadmin){
+  if(!guests)status=ui('Включено · ждём зрителей')
+  else if(limited.length)status=ui('Снижен лимит · ')+limited.map(p=>p.name+' — '+p.rate+ui(' Мбит/с')).join(', ')
+  else if(tested<guests)status=running?ui('Включено · замер на паузе'):ui('Включено · ждём результаты проверки')
+  else if(s.radio||!['file','live'].includes(s.mode))status=ui('Активно для файлов и эфира')
+  else status=ui('Включено · лимиты остались прежними')
+ }
+ if(radminStatus.textContent!==status)radminStatus.textContent=status
+}
+function setRadminMode({enabled,joined}){
+ optimizeRadmin=enabled
+ if(host){renderRadmin();displaySpeed();return}
+ bufferCache=null
+ // A new connection has no route measurement on the server yet. A recent
+ // successful check can otherwise be reused instead of competing with video.
+ profileTest=enabled&&!speedBusy&&(joined||!lastReading||Date.now()-lastReading.at>300000)
+ scheduleProbe()
+}
+radminButton.onclick=async()=>{
+ if(!host||network!=='radmin'||radminButton.disabled)return
+ radminButton.disabled=true
+ const enabled=!optimizeRadmin
+ try{
+  const result=await fetch(api('optimize-radmin'),{method:'POST',headers,
+   body:JSON.stringify({enabled}),signal:AbortSignal.timeout(6000)})
+  if(!result.ok)throw Error()
+  setRadminMode({enabled})
+ }catch{
+  radminStatus.textContent=ui('Нет связи с залом. Повтори попытку.')
+ }finally{radminButton.disabled=false}
+}
+function scheduleProbe(){
+ clearTimeout(sampleTimer)
+ if(host||sessionOver||speedBusy||s.playing||s.mode==='live'||(autoTest&&!profileTest))return
+ sampleTimer=setTimeout(()=>runSpeed(),600+Math.random()*750)
+}
 function recommend(rate,state=s){
  const max=qualityCeiling(state)
  const best=Math.min(rate,max||Infinity)
@@ -1490,7 +1555,7 @@ function displaySpeed(state=s){
  if(host&&lastReport){
   const {guests,tested,rate}=lastReport
   speedResult.textContent=!guests?ui('Ждём зрителей'):
-   ui('Проверено · ')+tested+'/'+guests+(rate?' · '+recommend(rate,state):'')
+   ui('Проверено · ')+tested+'/'+guests+(optimizeRadmin?ui(' · Индивидуальный подбор'):rate?' · '+recommend(rate,state):'')
  }else if(lastReading){
   speedResult.textContent='≈ '+lastReading.mbps.toFixed(1)+ui(' Мбит/с')+' · '+recommend(lastReading.rate,state)
  }
@@ -1498,6 +1563,7 @@ function displaySpeed(state=s){
 function hostReport(report){
  if(!host||sessionOver)return
  lastReport=report
+ renderRadmin()
  clearTimeout(reportTimer);reportTimer=null
  speedRun.disabled=!report.guests
  displaySpeed()
@@ -1508,7 +1574,9 @@ function cooldownNotice(){
 }
 async function runSpeed(manual=false){
  if(sessionOver||speedBusy||es?.readyState!==1)return
- if(!manual&&(autoTest||s.playing||s.mode==='live'))return
+ if(!manual&&(autoTest&&!profileTest||s.playing||s.mode==='live'))return
+ const repeat=autoTest
+ profileTest=false
  speedBusy=true;autoTest=true;speedRun.disabled=true
  speedResult.textContent=ui('Проверяем связь…')
  try{
@@ -1541,9 +1609,9 @@ async function runSpeed(manual=false){
    const rate=Number(await check.text())
    if(!adaptiveRates.includes(rate))throw Error()
    const suggestion=recommend(rate)
-   lastReading={mbps,rate,tip:suggestion}
+   lastReading={mbps,rate,tip:suggestion,at:Date.now()}
    displaySpeed()
-   if(!manual&&!s.playing&&s.mode!=='live'&&Date.now()>tipUntil)warning(suggestion)
+   if(!manual&&!repeat&&!s.playing&&s.mode!=='live'&&Date.now()>tipUntil)warning(suggestion)
    return
   }
   throw Error()
@@ -1605,7 +1673,7 @@ function buffers(){
  // not sort RTT samples again for every 32 KiB fragment or timing tick.
  if(!bufferCache||bufferCache.last!==last||bufferCache.live!==live||bufferCache.rate!==rate||
     bufferCache.missed!==missed||bufferCache.busy!==busy||bufferCache.extra!==extra){
-  bufferCache={last,live,rate,missed,busy,extra,policy:bufferPolicy(probes,live,missed,busy,extra,rate)}
+  bufferCache={last,live,rate,missed,busy,extra,policy:bufferPolicy(probes,live,missed,busy,extra,rate,optimizeRadmin&&!host&&!s.radio)}
  }
  return bufferCache.policy
 }
@@ -2331,7 +2399,7 @@ async function guestOffer(music,file){
      const chunk=file.slice(row.offset,row.offset+row.chunkSize)
      row=await offerPost('&offer='+row.id+'&offset='+row.offset,chunk,signal)
      const gap=uploadGap({playing:s.playing,live:s.mode==='live',ahead:bufferedAt(v.currentTime),
-      underLoad:congested>0||probeFailures>0||Date.now()<badUntil,high:highRoute})
+      underLoad:congested>0||probeFailures>0||Date.now()<badUntil,high:highRoute,optimize:optimizeRadmin&&!s.radio})
      if(row.status==='uploading')await pauseOffer(Math.max(0,gap-(performance.now()-start)))
     }
     errors=0
@@ -3130,10 +3198,8 @@ function apply(next){
  }
  const changed=next.rev!==s.rev,trackChanged=next.trackId!==s.trackId,playChanged=next.playing!==s.playing;s=next
  syncStartBadge()
- if(!host&&!autoTest&&!sessionOver){
-  clearTimeout(sampleTimer)
-  if(!s.playing&&s.mode!=='live')sampleTimer=setTimeout(()=>runSpeed(),600+Math.random()*750)
- }
+ scheduleProbe()
+ if(host&&optimizeRadmin)renderRadmin()
  if(changed||playChanged)wake()
  if(!changed&&fadeSlot&&!s.playing)mixAudio()
  syncBackground(next.background||null)

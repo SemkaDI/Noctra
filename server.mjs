@@ -9,7 +9,7 @@ const updates=updater(process.cwd(),process.env.LOCALAPPDATA||os.homedir())
 import {identify,working,selectEncoder,encodeStream} from './hardware.mjs'
 import {PassThrough} from 'node:stream'
 import {streamMeter,chooseStep,clockShift,bufferMonitor,bufferPolicy,playbackPlan,recoveryLead,networkSample,uploadGap,upgradeCooldown} from './playback.mjs'
-import {deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,viewerRate,frameSize,suggestedRate,splitUpload} from './delivery.mjs'
+import {deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,viewerRate,frameSize,suggestedRate,splitUpload,pacingBlock} from './delivery.mjs'
 import {installed,loginFx,startFx,admit,guestServer} from './tunnel.mjs'
 import {connect,watchExit,settings,saveSettings} from './connection.mjs'
 import {launch,site} from './cinema.mjs'
@@ -321,12 +321,22 @@ function broadcast(type,data){for(const r of clients.keys())send(r,type,data)}
 // A single private transfer to the current room, never a public speed test.
 const sampleBlock=randomBytes(512*1024)
 let sampling=null,lastCheck=0,allocationTimer
+// This flag belongs to the running room only. Never edit adapter settings
+// or the host's saved quality, upload limit or data saver preferences.
+let optimizeRadmin=false
+function roomCaps(peers){
+ return splitUpload(peers,state,settings(),optimizeRadmin)
+}
 const viewersNow=()=>[...clients.values()].filter(c=>c.guest)
 function connectionResults(){
  const guests=viewersNow()
  const tested=guests.filter(c=>c.mbps>0)
  const mbps=tested.length?Math.min(...tested.map(c=>c.mbps)):0
  const summary={guests:guests.length,tested:tested.length,rate:suggestedRate(mbps)}
+ if(optimizeRadmin){
+  const base=splitUpload(guests,state,settings())
+  summary.limited=roomCaps(guests).flatMap((rate,i)=>rate===base[i]?[]:[{name:guests[i].name,rate}])
+ }
  for(const [r,c] of clients)if(c.admin)send(r,'networkReport',summary)
 }
 function testRoute(c,req,res,done){
@@ -360,26 +370,27 @@ function ceilingFor(c){
  if(!c?.guest||state.radio||!['file','live'].includes(state.mode))return fallback
  if(c.allocatedRev!==state.rev){
   const peers=viewersNow()
-  c.ceiling=splitUpload(peers,state,settings())[peers.indexOf(c)]??fallback
+  c.ceiling=roomCaps(peers)[peers.indexOf(c)]??fallback
   c.allocatedRev=state.rev
  }
  return c.ceiling
 }
 function scheduleSharing(delay=800){
  clearTimeout(allocationTimer)
- if(state.radio||!['file','live'].includes(state.mode))return
- allocationTimer=setTimeout(()=>{
-  if(state.radio||!['file','live'].includes(state.mode))return
-  const peers=viewersNow(),caps=splitUpload(peers,state,settings())
-  for(const [r,c] of clients){
-   if(!c.guest)continue
-   const rate=caps[peers.indexOf(c)]
-   if(c.allocatedRev===state.rev&&c.ceiling===rate)continue
-   c.allocatedRev=state.rev;c.ceiling=rate
-   send(r,'allowance',{rev:state.rev,rate})
-  }
- },delay)
+ if(!delay)return updateSharing()
+ allocationTimer=setTimeout(updateSharing,delay)
  allocationTimer.unref()
+}
+function updateSharing(){
+ if(state.radio||!['file','live'].includes(state.mode))return
+ const peers=viewersNow(),caps=roomCaps(peers)
+ for(const [r,c] of clients){
+  if(!c.guest)continue
+  const rate=caps[peers.indexOf(c)]
+  if(c.allocatedRev===state.rev&&c.ceiling===rate)continue
+  c.allocatedRev=state.rev;c.ceiling=rate
+  send(r,'allowance',{rev:state.rev,rate})
+ }
 }
 function roster(){broadcast('people',participants(clients.values()))}
 setInterval(()=>{if(clients.size)roster()},3000).unref()
@@ -408,6 +419,7 @@ function publishState(){
  planFade()
  if(!roomIdle())endBackground()
  broadcast('state',{...state,outputRate,background:backgroundInfo()})
+ if(optimizeRadmin)connectionResults()
 }
 async function setBackground(d,res,done){
  if(bgJob)return done(409,'BUSY')
@@ -469,8 +481,8 @@ process.on('exit',()=>remember())
 // Carry fractional timing across writes, never try to catch up a blocked socket.
 async function* paced(source,bytesPerSecond){
  let due=performance.now()
- const block=Math.max(4096,Math.min(32768,Math.floor(bytesPerSecond*.035)))
  for await(const data of source){
+  const block=pacingBlock(bytesPerSecond,optimizeRadmin)
   for(let i=0;i<data.length;i+=block){
    const remaining=due-performance.now()
    if(remaining>1)await new Promise(resolve=>setTimeout(resolve,remaining))
@@ -895,6 +907,7 @@ async function handler(req,res){
   if(q.has('uploadMbps')&&(!/^\d{1,4}$/.test(q.get('uploadMbps'))||Number(q.get('uploadMbps'))<2||Number(q.get('uploadMbps'))>1000))return done(400)
   saveSettings(q)
   scheduleSharing(0)
+  if(optimizeRadmin)connectionResults()
   if(q.has('guestAdds')){
    requests.setEnabled(q.get('guestAdds')==='true')
    broadcast('guestAdds',requests.enabled)
@@ -955,6 +968,7 @@ async function handler(req,res){
    }
   })
   send(res,'guestAdds',requests.enabled)
+  if(mode==='radmin')send(res,'radminMode',{enabled:optimizeRadmin,joined:true})
   send(res,'state',{...state,outputRate,background:backgroundInfo(),serverNow:Date.now()});send(res,'mix',isRadio()&&!!unmixed);send(res,'queue',publicQueue());send(res,'history',chat);send(res,'crossfade',fadePacket());roster();return
  }
  if(p==='/time'){
@@ -1114,6 +1128,17 @@ async function handler(req,res){
   Object.assign(state,{resume:0,finished:false,playing:!!d.playing,t,...window})
   publishState();remember()
  }else if(!admin)return done(403)
+ else if(p==='/optimize-radmin'){
+  if(mode!=='radmin'||!c.admin)return done(403)
+  if(typeof d.enabled!=='boolean')return done(400)
+  if(d.enabled!==optimizeRadmin){
+   optimizeRadmin=d.enabled
+   broadcast('radminMode',{enabled:optimizeRadmin})
+   scheduleSharing(0)
+   connectionResults()
+  }
+  return done()
+ }
  else if(p==='/crossfade'){
   if(typeof d.enabled!=='boolean'||typeof d.repeat!=='boolean')return done(400)
   fadeEnabled=d.enabled;fadeRepeat=d.repeat

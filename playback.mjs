@@ -80,7 +80,7 @@ export function bufferMonitor(){
 // Separate the start threshold from the amount of media retained ahead.
 // A long but consistent round trip warrants prefetch, not a long startup.
 // Use recent percentiles so one delayed request doesn't dominate for 35 s.
-export function bufferPolicy(probes,live,missed,loaded,extra=0,rate=0){
+export function bufferPolicy(probes,live,missed,loaded,extra=0,rate=0,optimize=false){
  const samples=probes.slice(-8).map(p=>p.rtt).sort((a,b)=>a-b)
  const at=q=>samples[Math.floor((samples.length-1)*q)]||0
  const latency=Math.min(900,at(.5))/1000
@@ -92,7 +92,9 @@ export function bufferPolicy(probes,live,missed,loaded,extra=0,rate=0){
  // Prefetch only when useful. Preserve room for at least 4 seconds of
  // history and an eviction interval in a ~72 MB compressed media window.
  const capacity=rate>0?Math.max(16,Math.floor(576/(rate+.2))):60
- const ahead=Math.min(24,capacity-10,Math.min(20,11+Math.ceil(latency*9+variation*8)+(unstable?2:0))+extra)
+ // Grow the file reserve without adding to the start threshold or live delay.
+ const bonus=optimize&&!live?(unstable||variation>.09?7:4):0
+ const ahead=Math.min(24,capacity-10,Math.min(20,11+Math.ceil(latency*9+variation*8)+(unstable?2:0))+extra+bonus)
  const history=Math.min(18,capacity-ahead-6)
  return {target,ahead,paused:Math.max(5,ahead-3),history}
 }
@@ -146,7 +148,11 @@ export function networkSample(ping,baseline,lastDelay,failures,active,wasHigh){
 
 // One MiB at a time. Throttle more aggressively if the outgoing transfer
 // is competing with playback, but let a well-buffered player make progress.
-export function uploadGap({playing,live,ahead,underLoad,high}){
+export function uploadGap({playing,live,ahead,underLoad,high,optimize}){
+ if(optimize&&(playing||live)){
+  if(underLoad||!live&&ahead<3)return 2200
+  return high||live||ahead<8?1250:650
+ }
  if(live)return high||underLoad?1600:700
  if(!playing)return 80
  if(underLoad||ahead<2)return 1600

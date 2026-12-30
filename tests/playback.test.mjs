@@ -333,3 +333,23 @@ test('A scheduled countdown waits without retrying or abandoning its buffered vi
  assert.equal(ctx.progressAt,2000)
  assert.equal(ctx.lastPosition,7)
 })
+
+test('Radmin grows the reserve without increasing the startup or live target',()=>{
+ const samples=[{rtt:65},{rtt:75},{rtt:70}]
+ const regular=bufferPolicy(samples,false,false,false,0,6)
+ const optimized=bufferPolicy(samples,false,false,false,0,6,true)
+ assert.equal(optimized.ahead,regular.ahead+4)
+ assert.equal(optimized.target,regular.target)
+ assert.equal(optimized.paused,regular.paused+4)
+ assert.deepEqual(bufferPolicy(samples,true,true,false,3,6,true),bufferPolicy(samples,true,true,false,3,6,false))
+ const unstable=bufferPolicy(samples,false,true,true,9,15,true)
+ assert.ok(unstable.ahead<=24&&unstable.history>=4)
+})
+
+test('Radmin slows competing uploads during playback and restores the idle pace',()=>{
+ const during={playing:true,ahead:7,optimize:true}
+ assert.ok(uploadGap(during)>uploadGap({...during,optimize:false}))
+ assert.ok(uploadGap({...during,underLoad:true})>uploadGap(during))
+ assert.equal(uploadGap({...during,playing:false}),80)
+ assert.equal(uploadGap({...during,playing:false,live:true}),1250)
+})

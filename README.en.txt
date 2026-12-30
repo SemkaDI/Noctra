@@ -1,5 +1,5 @@
 NOCTRA  /  Watch movies and listen to music together
-Windows 10 and 11 x64  ·  0.12.0
+Windows 10 and 11 x64  ·  0.13.0
 By Semka, developed with help from AI. Noctra code is licensed under GPL-3.0-only.
 
 GET STARTED
@@ -16,6 +16,12 @@ CONNECTIONS
 • fxTunnel — install the CLI on the host PC using the link in Noctra. If prompted, sign in and confirm only a code from a session you started. Never share that code. Guests may need to click Continue on the fxTunnel warning page.
 • Anyone with the guest link can enter an unprotected room. Public tunnel providers handle the traffic. Use a password, invite trusted people and close the room when finished. Do not share private URLs, screenshots of invitation codes or local profiles.
 • In Settings → System, the host can choose how to handle helper apps on exit. Closing the Radmin window may leave its service active. If automatic fxTunnel shutdown is off, declining the exit confirmation keeps the room running.
+
+RADMIN VPN OPTIMIZATION
+• In a Radmin room, the host can select Settings → Video & network → Optimize Radmin VPN. Turn it on once friends join, ideally before pressing Play. Use Turn off optimization to undo it. It also resets when the room closes.
+• Noctra uses the measured connection to each viewer to cap local movie and live stream quality individually. Missing checks wait for a pause. Test measures again. Each test sends 512 KiB and may follow a different route from WebRTC. A quality change may briefly buffer.
+• Noctra sends file video in shorter bursts, increases the managed playback buffer and slows competing file uploads. The host's quality and Data saver settings stay in effect. Music and direct external links are unaffected.
+• Noctra leaves Windows and VPN settings alone. The goal is smoother delivery under load. A lower network ping is not guaranteed.
 
 PLAYBACK AND CONNECTION
 • Movies preload during a shared three-second countdown. Ordinary pauses resume without repeating it. The host can turn it off under Settings → Video & network.

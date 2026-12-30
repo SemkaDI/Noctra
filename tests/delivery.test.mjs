@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {PassThrough} from 'node:stream'
-import {suggestedRate,splitUpload,deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,frameSize,viewerRate} from '../delivery.mjs'
+import {suggestedRate,splitUpload,pacingBlock,deliver,sendPart,watchPartIdle,menuRates,adaptiveRates,frameSize,viewerRate} from '../delivery.mjs'
 
 function sink(){
  const result=new PassThrough()
@@ -154,4 +154,32 @@ test('Sharing respects slow connections, manual quality and the room ceiling',()
  assert.deepEqual(splitUpload(three,movie,{saver:false}),[15,15,15])
  assert.deepEqual(splitUpload(three,{...movie,radio:true,rate:0},options),[0,0,0])
  assert.deepEqual(splitUpload(three,{mode:'url'},options),[0,0,0])
+})
+
+test('Radmin uses route-specific limits without guessing a total upload budget',()=>{
+ const peers=[{mbps:2.9},{mbps:30},{},{mbps:0}]
+ const movie={mode:'file',duration:120,rate:6,bitrate:24}
+ const saved=Object.freeze({saver:false,uploadMbps:2})
+ assert.deepEqual(splitUpload(peers,movie,saved,true),[1.5,6,6,6])
+ assert.deepEqual(splitUpload(peers,{mode:'live',liveRate:8},saved,true),[1.5,8,8,8])
+ assert.deepEqual(splitUpload(peers,movie,saved,false),[6,6,6,6])
+ const budget=Object.freeze({saver:true,uploadMbps:8})
+ assert.deepEqual(splitUpload(peers,movie,budget,true),splitUpload(peers,movie,budget))
+ assert.deepEqual(splitUpload(peers,{...movie,radio:true,rate:0},saved,true),[0,0,0,0])
+ assert.deepEqual(splitUpload(peers,{mode:'url'},saved,true),[0,0,0,0])
+})
+
+test('Radmin retains compatible originals, including sources above the menu maximum',()=>{
+ const file={mode:'file',duration:120,rate:0,bitrate:20}
+ const viewers=[{mbps:40},{mbps:3},{}]
+ assert.deepEqual(splitUpload(viewers,file,{},true),[0,1.5,0])
+ assert.deepEqual(splitUpload(viewers,{...file,bitrate:1.9},{},true),[0,0,0])
+ assert.deepEqual(splitUpload(viewers,{...file,duration:0},{},true),[0,0,0])
+})
+
+test('Radmin uses smaller writes on a constrained link and keeps a bounded block size',()=>{
+ assert.equal(pacingBlock(500000,false),17500)
+ assert.equal(pacingBlock(500000,true),8000)
+ assert.equal(pacingBlock(5000000,true),32768)
+ assert.equal(pacingBlock(10000,true),2048)
 })

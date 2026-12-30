@@ -82,6 +82,7 @@ async function test(){
   await settings(host)
   await host.waitForFunction(()=>document.querySelector('#speedResult').textContent.includes('1/1'))
   console.log('PASS host report',await host.textContent('#speedResult'))
+  assert.equal(await host.isVisible('#radminOptimize'),false)
   assert.equal(await host.isChecked('#saveTraffic'),false)
   assert.equal(await host.isChecked('#startCount'),true)
   await host.click('#saveTraffic')

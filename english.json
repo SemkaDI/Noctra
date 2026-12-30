@@ -538,5 +538,16 @@
   "Проверено · ": "Tested · ",
   "Повтори через 20 секунд": "Try again in 20 seconds",
   "Не удалось измерить скорость": "Couldn’t measure your connection",
-  "Ждём результаты": "Waiting for results"
+  "Ждём результаты": "Waiting for results",
+  "Оптимизировать Radmin VPN": "Optimize Radmin VPN",
+  "Отключить оптимизацию": "Turn off optimization",
+  "Включено · ждём зрителей": "On · waiting for viewers",
+  "Включено · замер на паузе": "On · testing at the next pause",
+  "Активно для файлов и эфира": "Active for local movies and live streams",
+  "Нет связи с залом. Повтори попытку.": "Couldn’t reach the room. Try again.",
+  "Noctra подберёт качество каждому зрителю, сгладит отправку видео и увеличит буфер. Действует до закрытия зала. Настройки Windows и VPN не изменятся.": "Noctra adjusts each viewer’s quality, smooths video delivery and buffers more frames until the room closes. Windows and VPN settings stay unchanged.",
+  "Включено · ждём результаты проверки": "On · waiting for test results",
+  "Включено · лимиты остались прежними": "On · no changes to quality limits",
+  "Снижен лимит · ": "Lower limit · ",
+  " · Индивидуальный подбор": " · Per-viewer quality"
 }
